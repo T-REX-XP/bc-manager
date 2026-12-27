@@ -74,6 +74,14 @@ NavigationPane {
             }
         ]
         Container {
+            Label {
+                visible: manager.communityBusy || manager.communityStatus.indexOf("Could not load") === 0 || manager.communityStatus.indexOf("Invalid registry") === 0
+                text: manager.communityStatus
+                textStyle.base: SystemDefaults.TextStyles.SmallText
+                multiline: true
+                leftMargin: ui.du(2)
+                rightMargin: ui.du(2)
+            }
             Container {
                 visible: manager.packageCount > 0 && (manager.busy || manager.error.length > 0 || manager.status.indexOf("Neo-bridge ") === 0)
                 leftPadding: ui.du(2)
@@ -99,6 +107,7 @@ NavigationPane {
                                 title: ListItemData.title
                                 imageSource: ListItemData.icon || "asset:///packages/package.png"
                                 description: {
+                                    if (ListItemData.community) return ListItemData.version + " · Community source";
                                     if (!ListItemData.state) return "Checking…";
                                     if (ListItemData.state === "unavailable") return ListItemData.installedVersion;
                                     if (ListItemData.state === "installed") return ListItemData.version;
@@ -107,6 +116,7 @@ NavigationPane {
                                     return installed + " → " + ListItemData.version;
                                 }
                                 status: {
+                                    if (ListItemData.community) return "View source";
                                     if (ListItemData.state === "installed") return "Installed";
                                     if (ListItemData.blockedAddon) return "Setup required";
                                     if (ListItemData.canInstall) return ListItemData.state === "absent" ? "Install" : "Update";
@@ -127,8 +137,14 @@ NavigationPane {
                         }
                     ]
                     onTriggered: {
-                        manager.selectPackage(dataModel.data(indexPath).name);
-                        navigation.push(packageDefinition.createObject());
+                        var entry = dataModel.data(indexPath);
+                        if (entry.community) {
+                            manager.selectCommunity(entry.name);
+                            navigation.push(communityDetailDefinition.createObject());
+                        } else {
+                            manager.selectPackage(entry.name);
+                            navigation.push(packageDefinition.createObject());
+                        }
                     }
                 }
                 Container {
@@ -239,5 +255,8 @@ NavigationPane {
             }
         }
     ]
-    onCreationCompleted: manager.check()
+    onCreationCompleted: {
+        manager.check();
+        manager.refreshCommunity();
+    }
 }

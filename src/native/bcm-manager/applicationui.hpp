@@ -45,7 +45,7 @@ public:
     bool canRecover() const { return m_recoveryAvailable && !m_busy; }
     bool canCancel() const { return m_busy && m_fetching; }
     QVariantMap selectedPackage() const;
-    int packageCount() const { return m_catalog.packages.size(); }
+    int packageCount() const { return m_catalog.packages.size() + m_communityAddons.size(); }
     QString appVersion() const { return m_appVersion; }
     QString themePreference() const { return m_themePreference; }
     QString coverTitle() const;
