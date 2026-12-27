@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - name: Restore pinned Docker toolchains
         id: image-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/bcm-toolchain-cache/images.tar.zst
           key: bcm-docker-linux-amd64-ab2f7a53-1915ce05-v1
@@ -53,7 +53,7 @@ jobs:
           if [[ -s "$RUNNER_TEMP/bcm-toolchain-cache/images.tar.zst" ]]; then echo 'save=true' >> "$GITHUB_OUTPUT"; fi
       - name: Save pinned Docker toolchains
         if: steps.toolchains.outputs.save == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/bcm-toolchain-cache/images.tar.zst
           key: bcm-docker-linux-amd64-ab2f7a53-1915ce05-v1
@@ -61,7 +61,7 @@ jobs:
         if: steps.toolchains.outputs.save == 'true'
         run: rm -f "$RUNNER_TEMP/bcm-toolchain-cache/images.tar.zst"
       - name: Restore QNX Go compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/bcm-go-cache
           key: bcm-go-qnx-1915ce05-${{ hashFiles('src/native/bcm-manager/fetch/go.mod') }}-v1
