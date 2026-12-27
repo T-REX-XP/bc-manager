@@ -53,9 +53,16 @@ docker run --rm --network none --entrypoint /bin/bash \
     qcc "${flags[@]}" -c "$source/catalog.cpp" -o catalog.o
     moc "$source/applicationui.hpp" -o moc_applicationui.cpp
     moc "$source/startupgate.hpp" -o moc_startupgate.cpp
-    qcc "${flags[@]}" "$source/worker.cpp" "$source/qnx-compat.cpp" catalog.o cJSON.o "${libraries[@]}" -o bcm-worker
-    qcc "${flags[@]}" "$source/main.cpp" "$source/applicationui.cpp" "$source/startupgate.cpp" "$source/qnx-compat.cpp" \
-      moc_applicationui.cpp moc_startupgate.cpp catalog.o cJSON.o "${libraries[@]}" \
+    qcc "${flags[@]}" -c "$source/worker.cpp" -o worker.o
+    qcc "${flags[@]}" -c "$source/qnx-compat.cpp" -o qnx-compat.o
+    qcc "${flags[@]}" worker.o qnx-compat.o catalog.o cJSON.o "${libraries[@]}" -o bcm-worker
+    for member in main applicationui startupgate; do
+      qcc "${flags[@]}" -c "$source/$member.cpp" -o "$member.o"
+    done
+    qcc "${flags[@]}" -c moc_applicationui.cpp -o moc_applicationui.o
+    qcc "${flags[@]}" -c moc_startupgate.cpp -o moc_startupgate.o
+    qcc "${flags[@]}" main.o applicationui.o startupgate.o qnx-compat.o \
+      moc_applicationui.o moc_startupgate.o catalog.o cJSON.o "${libraries[@]}" \
       -lQtNetwork -lQtDeclarative -lbbcascades -lbb -lbbdevice -o bcm-manager
     for binary in bcm-manager bcm-worker bcm-fetch; do
       ntoarm-readelf -h "$binary" | grep -q "Machine:.*ARM"
