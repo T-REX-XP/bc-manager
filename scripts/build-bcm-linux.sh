@@ -39,8 +39,8 @@ docker run --rm --network none --entrypoint /bin/bash \
   --mount "type=bind,source=$root,target=/source,readonly" \
   --mount "type=bind,source=$stage,target=/output" \
   --workdir /output "$ndk_image" -c '
-    set -euo pipefail
     source /root/bbndk/bbndk-env_10_3_1_995.sh >/dev/null
+    set -euo pipefail
     sdk=$QNX_TARGET
     qt="$sdk/usr/include/qt4"
     qtlibs="$sdk/armle-v7/usr/lib/qt4/lib"
