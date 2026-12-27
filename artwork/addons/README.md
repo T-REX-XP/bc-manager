@@ -2,11 +2,11 @@
 
 These are artwork inputs for `scripts/normalize-addon-icons.py`, not patch
 sources. The script writes matching 128×128 site and handset PNGs with Weather's
-rounded alpha silhouette. It leaves the original Weather, Maps, and Camera
+rounded alpha silhouette. It leaves the original BlackBerry World, Weather, Maps, and Camera
 icons unchanged.
 
-`appworld.png`, `uds-register.png`, and `vpn-profile-sync.png` retain the
-Patcher4 release artwork. The BBID and Location symbols were generated with
+`uds-register.png` and `vpn-profile-sync.png` retain the Patcher4 release
+artwork. The BBID and Location symbols were generated with
 the built-in imagegen tool, then reduced to compact source PNGs here:
 
 - BBID: slate tile with a pale person and key; no text.

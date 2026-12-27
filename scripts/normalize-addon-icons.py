@@ -12,7 +12,6 @@ assert MASK.size == (128, 128)
 # Backgrounds fill the tile to its edge. They keep transparent source corners
 # from showing as dark squares after Cascades scales the image.
 TILES = {
-    'appworld': ((49, 56, 61), 114),
     'bbid': ((5, 48, 101), 124),
     'geolocation': ((0, 70, 65), 124),
     'uds-register': ((18, 100, 131), 128),
