@@ -30,6 +30,7 @@ class ApplicationUI : public QObject {
     Q_PROPERTY(QString communityStatus READ communityStatus NOTIFY changed)
     Q_PROPERTY(bool communityBusy READ communityBusy NOTIFY changed)
     Q_PROPERTY(QVariantMap selectedCommunity READ selectedCommunity NOTIFY changed)
+    Q_PROPERTY(bool communityReview READ communityReview NOTIFY changed)
 public:
     explicit ApplicationUI(QObject *parent = 0);
     QString status() const { return m_status; }
@@ -45,7 +46,7 @@ public:
     bool canRecover() const { return m_recoveryAvailable && !m_busy; }
     bool canCancel() const { return m_busy && m_fetching; }
     QVariantMap selectedPackage() const;
-    int packageCount() const { return m_catalog.packages.size() + m_communityAddons.size(); }
+    int packageCount() const { return m_communityAddons.size(); }
     QString appVersion() const { return m_appVersion; }
     QString themePreference() const { return m_themePreference; }
     QString coverTitle() const;
@@ -54,6 +55,7 @@ public:
     QString communityStatus() const { return m_communityStatus; }
     bool communityBusy() const { return m_communityBusy; }
     QVariantMap selectedCommunity() const { return m_selectedCommunity; }
+    bool communityReview() const { return m_communityReview; }
     float progress() const { return m_progress; }
     Q_INVOKABLE void check();
     Q_INVOKABLE void install();
@@ -67,6 +69,7 @@ public:
     Q_INVOKABLE void setThemePreference(const QString &preference);
     Q_INVOKABLE void refreshCommunity();
     Q_INVOKABLE void selectCommunity(const QString &id);
+    Q_INVOKABLE void installCommunity(const QString &id);
 signals:
     void changed();
     void reviewReady();
@@ -84,6 +87,8 @@ private slots:
     void communityReceived();
     void communityFinished(int code, QProcess::ExitStatus state);
     void communityTimedOut();
+    void communityDownloadReceived();
+    void communityDownloadFinished(int code, QProcess::ExitStatus state);
 private:
     void fetch(const QString &url, qint64 maximum);
     void nextPackage();
@@ -105,12 +110,17 @@ private:
     bb::cascades::ArrayDataModel m_model;
     bb::cascades::ArrayDataModel m_communityModel;
     QProcess m_communityFetch;
+    QProcess m_communityDownload;
+    QFile m_communityFile;
+    qint64 m_communityReceivedBytes;
+    bcm::RegistryAddon m_pendingCommunity;
     QTimer m_communityTimeout;
     QByteArray m_communityBody;
     QList<bcm::RegistryAddon> m_communityAddons;
     QVariantMap m_selectedCommunity;
     QString m_communityStatus;
     bool m_communityBusy;
+    bool m_communityReview;
     QMap<QString, QVariantMap> m_inventory;
     bcm::Catalog m_catalog;
     QList<bcm::Package> m_downloadPackages;

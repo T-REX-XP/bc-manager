@@ -6,7 +6,7 @@
       "id": "camera-log",
       "name": "Camera debug log off",
       "summary": "Reduces camera service CPU use by disabling Qualcomm's encrypted debug RAM log.",
-      "icon": {"path": "icons/camera-log.svg", "alt": "Camera lens with a disabled log indicator"},
+      "icon": {"path": "icons/camera-log.png", "alt": "Camera with logging disabled"},
       "author": "zsavajji",
       "maintainer": "T-REX-XP",
       "source": "https://github.com/T-REX-XP/camlog-patch",
@@ -21,8 +21,14 @@
       "requires": ["AutoRoot root installer"],
       "license": "Unspecified",
       "risk": "Writes the camera service process memory as root; unknown library bytes are refused.",
-      "state": "source-only",
-      "artifact": null
+      "state": "installable",
+      "artifact": {
+        "version": "0.1.0.1",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/camera-log-0.1.0.1.zip",
+        "sourceUrl": "https://github.com/T-REX-XP/camlog-patch/releases/download/v0.1.0.1/camera-log.zip",
+        "sha256": "e667020c5a99ad6614956350e64b4dd194a657e9e0f5741cde24d9a5265939e2",
+        "size": 6130
+      }
     }
   ]
 }

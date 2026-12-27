@@ -26,6 +26,7 @@ const legacyOrigin = "https://bcm.futurein.cloud"
 const maximumBytes int64 = 128 * 1024 * 1024
 
 var legacyPackagePath = regexp.MustCompile(`^/packages/[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}-[a-f0-9]{16}\.zip$`)
+var registryPackagePath = regexp.MustCompile(`^/bc-manager/addons/[a-z0-9-]+-[0-9]+(\.[0-9]+){3}\.zip$`)
 
 func clientForCA(pem []byte) (*http.Client, error) {
 	roots := x509.NewCertPool()
@@ -135,7 +136,9 @@ func run() error {
 		return reportInventory(client)
 	}
 	allowedOrigin := origin
-	if os.Args[1] == registryURL && limit <= 512*1024 {
+    target, parseErr := url.Parse(os.Args[1])
+    if (os.Args[1] == registryURL && limit <= 512*1024) ||
+        (parseErr == nil && target.Scheme+"://"+target.Host == registryOrigin && registryPackagePath.MatchString(target.EscapedPath())) {
 		allowedOrigin = registryOrigin
 	}
 	return download(client, os.Args[1], allowedOrigin, limit, os.Stdout)

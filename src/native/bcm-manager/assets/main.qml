@@ -22,33 +22,8 @@ NavigationPane {
                 title: "Refresh"
                 imageSource: "asset:///icons/refresh.png"
                 ActionBar.placement: ActionBarPlacement.OnBar
-                enabled: !manager.busy
-                onTriggered: manager.check()
-            },
-            ActionItem {
-                title: "Review updates"
-                imageSource: "file:///usr/share/icons/bb_action_install.png"
-                enabled: manager.canInstall
-                onTriggered: manager.install()
-            },
-            ActionItem {
-                title: "Cancel download"
-                imageSource: "asset:///icons/cancel.png"
-                enabled: manager.canCancel
-                onTriggered: manager.cancelDownload()
-            },
-            ActionItem {
-                title: "Release notes"
-                imageSource: "asset:///icons/info.png"
-                onTriggered: navigation.push(releaseDefinition.createObject())
-            },
-            ActionItem {
-                title: "Community patches"
-                imageSource: "asset:///icons/info.png"
-                onTriggered: {
-                    navigation.push(communityDefinition.createObject());
-                    manager.refreshCommunity();
-                }
+                enabled: !manager.communityBusy && !manager.busy
+                onTriggered: manager.refreshCommunity()
             },
             ActionItem {
                 title: "Install application BAR"
@@ -107,7 +82,7 @@ NavigationPane {
                                 title: ListItemData.title
                                 imageSource: ListItemData.icon || "asset:///packages/package.png"
                                 description: {
-                                    if (ListItemData.community) return ListItemData.version + " · Community source";
+                                    if (ListItemData.community) return ListItemData.version + (ListItemData.state === "installable" ? " · Ready to install" : " · Source available");
                                     if (!ListItemData.state) return "Checking…";
                                     if (ListItemData.state === "unavailable") return ListItemData.installedVersion;
                                     if (ListItemData.state === "installed") return ListItemData.version;
@@ -116,7 +91,7 @@ NavigationPane {
                                     return installed + " → " + ListItemData.version;
                                 }
                                 status: {
-                                    if (ListItemData.community) return "View source";
+                                    if (ListItemData.community) return ListItemData.state === "installable" ? "Install" : "View source";
                                     if (ListItemData.state === "installed") return "Installed";
                                     if (ListItemData.blockedAddon) return "Setup required";
                                     if (ListItemData.canInstall) return ListItemData.state === "absent" ? "Install" : "Update";
@@ -153,17 +128,17 @@ NavigationPane {
                     verticalAlignment: VerticalAlignment.Center
                     leftPadding: ui.du(3)
                     rightPadding: ui.du(3)
-                    ActivityIndicator { running: manager.busy; visible: manager.busy; horizontalAlignment: HorizontalAlignment.Center }
-                    Label { text: manager.busy ? "Checking for updates…" : "Packages unavailable"; textStyle.base: SystemDefaults.TextStyles.BodyText; horizontalAlignment: HorizontalAlignment.Center }
+                    ActivityIndicator { running: manager.communityBusy; visible: manager.communityBusy; horizontalAlignment: HorizontalAlignment.Center }
+                    Label { text: manager.communityBusy ? "Loading patches…" : "Patches unavailable"; textStyle.base: SystemDefaults.TextStyles.BodyText; horizontalAlignment: HorizontalAlignment.Center }
                     Label {
-                        visible: !manager.busy && manager.error.length > 0
-                        text: visible ? manager.error : ""
+                        visible: !manager.communityBusy && manager.communityStatus.length > 0
+                        text: visible ? manager.communityStatus : ""
                         multiline: true
                         horizontalAlignment: HorizontalAlignment.Fill
                         textStyle.base: SystemDefaults.TextStyles.SmallText
                         textStyle.textAlign: TextAlign.Center
                     }
-                    Button { text: "Retry"; visible: !manager.busy; horizontalAlignment: HorizontalAlignment.Center; onClicked: manager.check() }
+                    Button { text: "Retry"; visible: !manager.communityBusy; horizontalAlignment: HorizontalAlignment.Center; onClicked: manager.refreshCommunity() }
                 }
             }
         }
@@ -204,13 +179,13 @@ NavigationPane {
             onClosed: manager.finishReview(false)
             Page {
                 titleBar: TitleBar {
-                    title: manager.applicationReview ? "Review application" : "Review update plan"
+                    title: manager.communityReview ? "Review add-on" : manager.applicationReview ? "Review application" : "Review update plan"
                     dismissAction: ActionItem {
                         title: "Cancel"
                         onTriggered: reviewSheet.close()
                     }
                     acceptAction: ActionItem {
-                        title: manager.applicationReview ? "Install" : "Apply"
+                        title: manager.communityReview || manager.applicationReview ? "Install" : "Apply"
                         enabled: manager.updatePlan.length > 0
                         onTriggered: {
                             manager.finishReview(true)
@@ -235,7 +210,6 @@ NavigationPane {
             }
         },
         ComponentDefinition { id: packageDefinition; source: "PackagePage.qml" },
-        ComponentDefinition { id: communityDefinition; source: "CommunityPage.qml" },
         ComponentDefinition { id: communityDetailDefinition; source: "CommunityDetailPage.qml" },
         ComponentDefinition { id: releaseDefinition; source: "ReleasePage.qml" },
         ComponentDefinition { id: logDefinition; source: "LogPage.qml" },
@@ -255,8 +229,5 @@ NavigationPane {
             }
         }
     ]
-    onCreationCompleted: {
-        manager.check();
-        manager.refreshCommunity();
-    }
+    onCreationCompleted: manager.refreshCommunity()
 }

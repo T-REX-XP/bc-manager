@@ -153,7 +153,7 @@ QList<RegistryAddon> parseRegistry(const QByteArray &bytes) {
         a.risk = stringField(item, "risk"); a.state = stringField(item, "state");
         cJSON *icon = field(item, "icon");
         a.icon = stringField(icon, "path");
-        require(QRegExp("icons/[a-z0-9-]+\\.svg").exactMatch(a.icon) &&
+        require(QRegExp("icons/[a-z0-9-]+\\.(svg|png)").exactMatch(a.icon) &&
             !stringField(icon, "alt").trimmed().isEmpty(), "Invalid registry icon.");
         a.firmware = registryStrings(item, "firmware"); a.devices = registryStrings(item, "devices");
         a.requires = registryStrings(item, "requires");
@@ -166,6 +166,17 @@ QList<RegistryAddon> parseRegistry(const QByteArray &bytes) {
             "Incomplete registry add-on.");
         require(httpsUrl(a.source) && httpsUrl(a.support) &&
             (a.sourceRelease.isEmpty() || httpsUrl(a.sourceRelease)), "Invalid registry link.");
+        cJSON *artifact = field(item, "artifact");
+        if (a.state == "installable") {
+            require(cJSON_IsObject(artifact), "Installable add-on has no artifact.");
+            a.artifactUrl = stringField(artifact, "url");
+            a.artifactSha256 = stringField(artifact, "sha256");
+            a.artifactSize = numberField(artifact, "size", MaxArchive);
+            require(stringField(artifact, "version") == a.version && a.artifactSize > 0 &&
+                QRegExp("[0-9a-f]{64}").exactMatch(a.artifactSha256) &&
+                QRegExp("https://t-rex-xp\\.github\\.io/bc-manager/addons/[a-z0-9-]+-[0-9]+(\\.[0-9]+){3}\\.zip").exactMatch(a.artifactUrl),
+                "Invalid registry artifact.");
+        } else require(cJSON_IsNull(artifact), "Source-only add-on must not contain an artifact.");
         ids.insert(a.id); result << a;
     }
     return result;

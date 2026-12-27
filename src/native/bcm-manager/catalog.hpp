@@ -27,7 +27,10 @@ struct Failure {
 struct RegistryAddon {
     QString id, name, summary, author, maintainer, source, support, sourceRelease, icon;
     QString packageId, version, platform, license, risk, state;
+    QString artifactUrl, artifactSha256;
+    qint64 artifactSize;
     QStringList firmware, devices, requires;
+    RegistryAddon() : artifactSize(0) {}
 };
 QList<RegistryAddon> parseRegistry(const QByteArray &json);
 void require(bool condition, const QString &message);

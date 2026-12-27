@@ -20,7 +20,7 @@ for addon in data["addons"]:
     assert addon["state"] in ("source-only", "installable")
     icon = addon.get("icon")
     assert isinstance(icon, dict) and set(icon) == {"path", "alt"}
-    assert re.fullmatch(r"icons/[a-z0-9-]+\.svg", icon["path"])
+    assert re.fullmatch(r"icons/[a-z0-9-]+\.(?:svg|png)", icon["path"])
     assert icon["alt"].strip() and len(icon["alt"]) <= 120
     assert (ROOT / "site" / icon["path"]).is_file(), f"{addon['id']}: missing icon"
     for key in ("source", "support", "upstream", "sourceRelease"):
@@ -32,6 +32,10 @@ for addon in data["addons"]:
         assert artifact and artifact["version"] == addon["version"]
         parsed = urlparse(artifact["url"])
         assert parsed.scheme == "https" and parsed.netloc
+        assert parsed.netloc == "t-rex-xp.github.io" and re.fullmatch(
+            r"/bc-manager/addons/[a-z0-9-]+-[0-9]+(?:\.[0-9]+){3}\.zip", parsed.path)
+        source = urlparse(artifact["sourceUrl"])
+        assert source.scheme == "https" and source.netloc == "github.com"
         assert re.fullmatch(r"[0-9a-f]{64}", artifact["sha256"])
         assert isinstance(artifact["size"], int) and artifact["size"] > 0
     else:

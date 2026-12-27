@@ -365,6 +365,49 @@ static void requireNativeInstaller() {
         "The matching staged AutoRoot v4 installer is required.");
 }
 
+static void installCommunity(const QString &input, const QString &id, const QString &version,
+                             const QByteArray &digest) {
+    umask(0077);
+    require(safeName(id) && safeName(version) && QRegExp("[0-9a-f]{64}").exactMatch(QString::fromLatin1(digest)),
+        "Invalid community add-on request.");
+    privateDirectory(State); privateDirectory(State + "/packages");
+    int lock = lockUpdates();
+    require(!QFileInfo(State + "/pending").exists() && !QFileInfo(State + "/bridge-pending").exists(),
+        "Recover the interrupted update before installing an add-on.");
+    requireNativeInstaller();
+    const QString addon = "/var/addons/" + id;
+    require(!QFileInfo(addon).exists(), "This add-on is already installed. Use PC recovery for updates.");
+    const QString source = input + "/community.zip";
+    QFileInfo file(source);
+    require(file.isFile() && !file.isSymLink() && file.size() > 0 && file.size() <= MaxArchive,
+        "Missing or oversized community ZIP.");
+    QString transaction = State + "/community-" + id + "-" + QString::number(QDateTime::currentDateTimeUtc().toTime_t()) +
+        "-" + QString::number(getpid());
+    privateDirectory(transaction);
+    PreflightStaging staging(transaction);
+    const QString staged = transaction + "/package.zip";
+    staging.files << staged;
+    require(QFile::copy(source, staged) && fileHash(staged) == digest, "Community ZIP checksum mismatch.");
+    QString manifestId;
+    Entries entries = readArchive(staged, &manifestId);
+    require(manifestId == id, "Community ZIP package identity mismatch.");
+    QByteArray manifest = entries.value("MANIFEST", entries.value("MANIFEST.MF"));
+    require(manifest.contains("Package-Version: " + version.toUtf8() + "\n") ||
+        manifest.endsWith("Package-Version: " + version.toUtf8()), "Community ZIP version mismatch.");
+    Package package; package.id = id; package.name = id;
+    preflight(package, entries, false, false);
+    staging.keep = true;
+    report("Installing community add-on: " + id + " " + version);
+    const QString log = run(NativeInstaller, QStringList() << staged, QByteArray(), -1, transaction + "/install.log");
+    require(QRegExp("(^|[\\r\\n])[^\\r\\n]*(Error:|Warning:)", Qt::CaseInsensitive).indexIn(log) == -1,
+        "The native installer reported an error. Inspect " + transaction + "/install.log.");
+    require(QFileInfo(addon + "/MANIFEST").isFile() &&
+        readFile(addon + "/MANIFEST", 65536).contains("Package-Version: " + version.toUtf8()),
+        "Installed add-on version could not be verified. Inspect " + transaction + ".");
+    report("BCM_COMMUNITY_OK " + id + " " + version);
+    close(lock);
+}
+
 static QByteArray unlockBridge(const QByteArray &envelope, const QByteArray &hexKey) {
     static const char header[] = "NEOBRIDGE-AES256-GCM-1\0";
     const QByteArray magic(header, sizeof(header) - 1);
@@ -795,6 +838,10 @@ int main(int argc, char **argv) {
         if (args.size() == 4 && args[1] == "--install-bar") {
             require(QRegExp("[0-9a-f]{64}").exactMatch(args[3]), "A reviewed application BAR is required.");
             installApplicationBAR(QFileInfo(args[2]).absoluteFilePath(), args[3].toLatin1());
+            return 0;
+        }
+        if (args.size() == 6 && args[1] == "--install-community") {
+            installCommunity(QFileInfo(args[2]).absoluteFilePath(), args[3], args[4], args[5].toLatin1());
             return 0;
         }
         require(args.size() >= 3 && (args[1] == "--install" || args[1] == "--plan" || args[1] == "--status"),

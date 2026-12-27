@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python scripts/validate-registry.py
       - run: cp registry/registry.json site/registry.json
+      - run: python scripts/stage-registry-artifacts.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

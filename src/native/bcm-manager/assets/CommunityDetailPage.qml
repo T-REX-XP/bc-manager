@@ -4,8 +4,14 @@ Page {
     titleBar: TitleBar { title: manager.selectedCommunity.title || "Community add-on" }
     actions: [
         ActionItem {
-            title: "Open source"
+            title: "Install add-on"
+            imageSource: "file:///usr/share/icons/bb_action_install.png"
             ActionBar.placement: ActionBarPlacement.OnBar
+            enabled: manager.selectedCommunity.state === "installable" && !manager.busy
+            onTriggered: manager.installCommunity(manager.selectedCommunity.id)
+        },
+        ActionItem {
+            title: "Open source"
             onTriggered: Qt.openUrlExternally(manager.selectedCommunity.source)
         },
         ActionItem {
@@ -23,7 +29,7 @@ Page {
             Label { text: manager.selectedCommunity.summary; multiline: true; textFormat: TextFormat.Plain }
             Header { title: "Availability" }
             Label {
-                text: manager.selectedCommunity.state === "source-only" ? "Source available · not in the install catalog" : "Published package · check the main catalog for installation"
+                text: manager.selectedCommunity.state === "source-only" ? "Source available" : "Published ZIP · checksum verified before installation"
                 multiline: true
             }
             Header { title: "Compatibility" }

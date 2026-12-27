@@ -91,7 +91,7 @@
     }
     function card(a) {
       const el = node('article', ''), content = node('div', ''), icon = document.createElement('img');
-      icon.className = 'icon'; icon.src = /^icons\/[a-z0-9-]+\.svg$/.test(a.icon?.path || '') ? a.icon.path : 'icons/default.svg';
+      icon.className = 'icon'; icon.src = /^icons\/[a-z0-9-]+\.(svg|png)$/.test(a.icon?.path || '') ? a.icon.path : 'icons/default.svg';
       icon.alt = a.icon?.alt || ''; icon.loading = 'lazy'; el.append(icon, content);
       const title = node('div', ''), state = node('span', a.state === 'installable' ? 'Package published' : 'Source available');
       title.className = 'titleline'; state.className = 'state' + (a.state === 'installable' ? ' installable' : '');
@@ -101,6 +101,9 @@
       for (const value of [a.version, (a.devices || []).join(', '), (a.firmware || []).join(', '), 'by ' + a.author]) meta.append(node('span', value));
       content.append(meta);
       const actions = node('div', ''); actions.className = 'actions';
+      if (a.state === 'installable' && a.artifact?.url) {
+        const download = link('Download ZIP', a.artifact.url); if (download) actions.append(download);
+      }
       for (const [label, url] of [['Source', a.source], ['Release', a.sourceRelease], ['Support', a.support]]) {
         const anchor = link(label, url); if (anchor) actions.append(anchor);
       }
