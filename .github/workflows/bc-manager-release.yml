@@ -87,7 +87,7 @@ jobs:
           [[ "$BCM_RELEASE_PUBLIC_KEY" == '-----BEGIN PUBLIC KEY-----'* ]]
           scratch="$RUNNER_TEMP/bc-manager-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$scratch/build" "$scratch/assets"
-          printf '%s\n' "$BCM_RELEASE_PUBLIC_KEY" > "$scratch/release-key.pem"
+          printf '%s' "$BCM_RELEASE_PUBLIC_KEY" > "$scratch/release-key.pem"
           openssl rsa -pubin -in "$scratch/release-key.pem" -text -noout | grep -Eq 'Public-Key: \((2048|3072|4096) bit\)'
           bash scripts/build-bcm-linux.sh "$BCM_BUILD_NUMBER" "$scratch/release-key.pem" "$scratch/build"
           version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$scratch/build/build-receipt.json")
