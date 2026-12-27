@@ -48,6 +48,7 @@ docker run --rm --network none --entrypoint /bin/bash \
     flags=(-V4.8.3,gcc_ntoarmv7le -lang-c++ -Wc,-std=gnu++98 -O2 -Wall -Wextra -Wc,-Werror
       -I "$qt" -I "$qt/QtCore" -I "$qt/QtNetwork" -I "$source"
       -L "$qtlibs" "-Wl,-rpath-link,$qtlibs")
+    link_flags=(-V4.8.3,gcc_ntoarmv7le -L "$qtlibs" "-Wl,-rpath-link,$qtlibs")
     libraries=(-lQtCore -lcrypto -larchive -lsocket -lz -lbz2 -lm)
     qcc -V4.8.3,gcc_ntoarmv7le -Wc,-std=gnu99 -DCJSON_NESTING_LIMIT=16 -O2 -c /source/src/native/vendor/cJSON.c -o cJSON.o
     qcc "${flags[@]}" -c "$source/catalog.cpp" -o catalog.o
@@ -55,15 +56,15 @@ docker run --rm --network none --entrypoint /bin/bash \
     moc "$source/startupgate.hpp" -o moc_startupgate.cpp
     qcc "${flags[@]}" -c "$source/worker.cpp" -o worker.o
     qcc "${flags[@]}" -c "$source/qnx-compat.cpp" -o qnx-compat.o
-    qcc "${flags[@]}" worker.o qnx-compat.o catalog.o cJSON.o "${libraries[@]}" -o bcm-worker
+    qcc "${link_flags[@]}" worker.o qnx-compat.o catalog.o cJSON.o "${libraries[@]}" -lstdc++ -o bcm-worker
     for member in main applicationui startupgate; do
       qcc "${flags[@]}" -c "$source/$member.cpp" -o "$member.o"
     done
     qcc "${flags[@]}" -c moc_applicationui.cpp -o moc_applicationui.o
     qcc "${flags[@]}" -c moc_startupgate.cpp -o moc_startupgate.o
-    qcc "${flags[@]}" main.o applicationui.o startupgate.o qnx-compat.o \
+    qcc "${link_flags[@]}" main.o applicationui.o startupgate.o qnx-compat.o \
       moc_applicationui.o moc_startupgate.o catalog.o cJSON.o "${libraries[@]}" \
-      -lQtNetwork -lQtDeclarative -lbbcascades -lbb -lbbdevice -o bcm-manager
+      -lQtNetwork -lQtDeclarative -lbbcascades -lbb -lbbdevice -lstdc++ -o bcm-manager
     for binary in bcm-manager bcm-worker bcm-fetch; do
       ntoarm-readelf -h "$binary" | grep -q "Machine:.*ARM"
       ntoarm-readelf -h "$binary" | grep -q "Class:.*ELF32"
