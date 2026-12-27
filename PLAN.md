@@ -15,7 +15,7 @@
 - [x] Add CamLog metadata and a public contribution guide.
 - [x] Generate a static registry site from JSON and publish with GitHub Pages workflow.
 - [x] Expose registry discovery in BC Manager without allowing unsigned installs.
-- [ ] Build CamLog with a pinned toolchain; review it, publish an immutable ZIP and sign a catalog update.
+- [ ] Build CamLog with its pinned CI toolchain; review it, publish an immutable ZIP and sign a catalog update.
 - [ ] Validate install, undo and reboot behavior on supported devices.
 
 ## Release gates

@@ -33,3 +33,19 @@ GitHub Pages is published from `main` by `.github/workflows/pages.yml`. Enable
 Pages with **GitHub Actions** as the source after creating the remote repository.
 The app's Community patches action expects
 `https://t-rex-xp.github.io/bc-manager/`.
+
+## GitHub pipelines
+
+`host.yml` checks the registry, Go services and native host fixtures on every
+push and pull request. `bc-manager-release.yml` builds the BAR and matching
+bootstrap on a Windows runner labeled `bb10-release` with the BB10 10.3.1 NDK,
+Java 8 and a Linux Docker engine. Set the repository variable
+`BCM_RELEASE_PUBLIC_KEY` to the existing catalog verification public PEM. Run
+the workflow on `main` with a new build number, or push a
+`bc-manager-vMAJOR.MINOR.PATCH.BUILD` tag matching `bar-descriptor.xml`.
+Published assets include the BAR, bootstrap ZIP, build receipt and SHA256SUMS.
+
+The CamLog fork has its own pipeline that builds and verifies a versioned ARM
+ZIP and publishes it from a `vMAJOR.MINOR.PATCH.BUILD` tag. That source release
+does not enter the signed install catalog automatically. See [PLAN.md](PLAN.md)
+for the remaining review and handset gates.
