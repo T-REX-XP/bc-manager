@@ -12,6 +12,7 @@ Page {
             text: manager.log.length ? manager.log : manager.error.length ? manager.error : "No installation activity."
             editable: false
             textFormat: TextFormat.Plain
+            textStyle.base: SystemDefaults.TextStyles.BodyText
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
         }

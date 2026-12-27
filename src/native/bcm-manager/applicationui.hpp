@@ -63,6 +63,7 @@ public:
     Q_INVOKABLE void install();
     Q_INVOKABLE void installPackage(const QString &name);
     Q_INVOKABLE void reviewApplicationBAR(const QString &path);
+    Q_INVOKABLE void reviewPatchZIP(const QString &path);
     Q_INVOKABLE void reviewPrivateBridge(const QString &bar, const QString &unlockFile);
     Q_INVOKABLE void finishReview(bool approved);
     Q_INVOKABLE void recoverUpdate();

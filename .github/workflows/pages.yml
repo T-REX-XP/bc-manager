@@ -2,7 +2,7 @@ name: Publish registry site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "registry/**", "scripts/validate-registry.py", ".github/workflows/pages.yml"]
+    paths: ["site/**", "registry/**", "addons/**", "scripts/validate-registry.py", "scripts/stage-registry-artifacts.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read

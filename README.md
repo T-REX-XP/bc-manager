@@ -11,6 +11,7 @@ byte size, and SHA-256 digest; signatures are optional.
 - `src/bcm-backend`: Go catalog and package service.
 - `scripts`: BAR/bootstrap build, verified deployment and catalog publishing.
 - `registry/registry.json`: versioned community add-on index.
+- `addons/<id>/<version>.zip`: reviewed binary packages served by Pages.
 - `site`: GitHub Pages frontend that reads the registry JSON.
 - `docs/BCM_MANAGER.md`: detailed build, publication and handset contract.
 
@@ -32,6 +33,10 @@ backlog.
 GitHub Pages is published from `main` by `.github/workflows/pages.yml`. Enable
 Pages with **GitHub Actions** as the source after creating the remote repository.
 The app loads `https://t-rex-xp.github.io/bc-manager/registry.json` on launch.
+Its ActionBar opens local application BARs and versioned AutoRoot patch ZIPs
+with the system file picker. A patch installed from disk is reviewed and checked
+by the root worker; publishing it in the registry makes it discoverable to all
+users. The installation log is on the ActionBar and refresh is in the app menu.
 
 ## GitHub pipelines
 
@@ -48,6 +53,7 @@ the QNX Go compiler output. It skips saving an image cache when runner disk
 space is low; the build still pulls the pinned images.
 
 The CamLog fork has its own pipeline that builds and verifies a versioned ARM
-ZIP and publishes it from a `vMAJOR.MINOR.PATCH.BUILD` tag. The Pages workflow
-mirrors its ZIP after matching the registry's size and SHA-256. The phone app
-verifies those values again before a reviewed root install.
+ZIP and publishes it from a `vMAJOR.MINOR.PATCH.BUILD` tag. Reviewed public
+ZIPs are committed under `addons/`; the Pages workflow verifies and stages
+them from this repository. The phone verifies size and SHA-256 again before a
+reviewed root install. See [the distribution layout](registry/README.md).

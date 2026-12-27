@@ -10,6 +10,7 @@ NavigationPane {
     Menu.definition: MenuDefinition {
         settingsAction: SettingsActionItem { onTriggered: navigation.push(settingsDefinition.createObject()) }
         actions: [
+            ActionItem { title: "Refresh patches"; imageSource: "asset:///icons/refresh.png"; enabled: !manager.communityBusy && !manager.busy; onTriggered: manager.refreshCommunity() },
             ActionItem { title: "About"; imageSource: "asset:///icons/info.png"; onTriggered: navigation.push(aboutDefinition.createObject()) }
         ]
     }
@@ -19,33 +20,24 @@ NavigationPane {
         actionBarVisibility: ChromeVisibility.Visible
         actions: [
             ActionItem {
-                title: "Refresh"
-                imageSource: "asset:///icons/refresh.png"
-                ActionBar.placement: ActionBarPlacement.OnBar
-                enabled: !manager.communityBusy && !manager.busy
-                onTriggered: manager.refreshCommunity()
-            },
-            ActionItem {
                 title: "Install application BAR"
-                imageSource: "file:///usr/share/icons/bb_action_install.png"
+                imageSource: "asset:///icons/install-bar.png"
+                ActionBar.placement: ActionBarPlacement.OnBar
                 enabled: !manager.busy
                 onTriggered: applicationPicker.open()
             },
             ActionItem {
-                title: "Install or update private Neo-bridge"
+                title: "Install patch ZIP"
+                imageSource: "asset:///icons/install-patch.png"
+                ActionBar.placement: ActionBarPlacement.OnBar
                 enabled: !manager.busy
-                onTriggered: bridgeBarPicker.open()
+                onTriggered: patchPicker.open()
             },
             ActionItem {
                 title: "Installation log"
-                imageSource: "file:///usr/share/icons/bb_action_file.png"
+                imageSource: "asset:///icons/installation-log.png"
+                ActionBar.placement: ActionBarPlacement.OnBar
                 onTriggered: navigation.push(logDefinition.createObject())
-            },
-            ActionItem {
-                title: "Finish interrupted update"
-                imageSource: "asset:///icons/refresh.png"
-                enabled: manager.canRecover
-                onTriggered: manager.recoverUpdate()
             }
         ]
         Container {
@@ -145,25 +137,12 @@ NavigationPane {
     }
     attachedObjects: [
         FilePicker {
-            id: bridgeBarPicker
-            title: "Select private Neo-bridge BAR"
+            id: patchPicker
+            title: "Select an AutoRoot patch ZIP"
             type: FileType.Other
-            filter: ["*.bar", "*.BAR"]
+            filter: ["*.zip", "*.ZIP"]
             mode: FilePickerMode.Picker
-            onFileSelected: {
-                if (selectedFiles.length !== 1) return;
-                bridgeKeyPicker.bridgeBar = selectedFiles[0];
-                bridgeKeyPicker.open();
-            }
-        },
-        FilePicker {
-            id: bridgeKeyPicker
-            property string bridgeBar: ""
-            title: "Select the separate Neo-bridge unlock file"
-            type: FileType.Other
-            filter: ["*.bcmkey"]
-            mode: FilePickerMode.Picker
-            onFileSelected: if (selectedFiles.length === 1) manager.reviewPrivateBridge(bridgeBar, selectedFiles[0])
+            onFileSelected: if (selectedFiles.length === 1) manager.reviewPatchZIP(selectedFiles[0])
         },
         FilePicker {
             id: applicationPicker

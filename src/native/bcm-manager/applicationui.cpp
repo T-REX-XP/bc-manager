@@ -387,6 +387,43 @@ void ApplicationUI::reviewApplicationBAR(const QString &path) {
         emit reviewReady();
     } catch (const Failure &f) { fail(f.message); }
 }
+void ApplicationUI::reviewPatchZIP(const QString &path) {
+    if (m_busy || path.isEmpty()) return;
+    try {
+        const QFileInfo selected(path);
+        require(selected.isFile() && !selected.isSymLink() && selected.size() > 0 && selected.size() <= MaxArchive,
+            "Choose a regular AutoRoot ZIP up to 128 MiB.");
+        prepareStage();
+        const QString staged = m_downloadDirectory + "/community.zip";
+        require(QFile::copy(path, staged), "Cannot copy the selected patch to private storage.");
+        QString id;
+        const Entries entries = readArchive(staged, &id);
+        const QByteArray manifest = entries.value("MANIFEST", entries.value("MANIFEST.MF"));
+        QString version;
+        foreach (QByteArray line, manifest.split('\n')) if (line.startsWith("Package-Version: ")) {
+            require(version.isEmpty(), "The patch has duplicate version fields.");
+            version = QString::fromUtf8(line.mid(17)).trimmed();
+        }
+        require(safeName(version), "The patch needs a valid Package-Version in MANIFEST.");
+        require(!m_communityInstalled.contains(id), "This patch is already installed.");
+        RegistryAddon addon;
+        addon.id = id; addon.packageId = id; addon.name = id; addon.version = version;
+        addon.artifactSha256 = QString::fromLatin1(fileHash(staged));
+        addon.artifactSize = selected.size();
+        foreach (RegistryAddon known, m_communityAddons) if (known.packageId == id) {
+            addon = known;
+            require(addon.version == version && addon.artifactSha256 == QString::fromLatin1(fileHash(staged)),
+                "The selected ZIP differs from the registry release. Use the matching version or its registry download.");
+            break;
+        }
+        m_pendingCommunity = addon; m_communityReview = true; m_communityRemoving = false;
+        m_busy = true; m_error.clear(); m_progress = 0;
+        m_updatePlan = "Install local patch " + addon.name + " " + version +
+            "\n\nPackage ID: " + id + "\nSHA-256: " + addon.artifactSha256 +
+            "\n\nThe handset will check this archive and review native changes before installation.";
+        m_status = "Review the selected patch."; emit changed(); emit reviewReady();
+    } catch (const Failure &f) { fail(f.message); }
+}
 void ApplicationUI::reviewPrivateBridge(const QString &bar, const QString &unlockFile) {
     if (m_busy) return;
     try {

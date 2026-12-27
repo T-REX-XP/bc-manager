@@ -6,7 +6,10 @@
       "id": "camera-log",
       "name": "Camera debug log off",
       "summary": "Reduces camera service CPU use by disabling Qualcomm's encrypted debug RAM log.",
-      "icon": {"path": "icons/camera-log.png", "alt": "Camera with logging disabled"},
+      "icon": {
+        "path": "icons/camera-log.png",
+        "alt": "Camera with logging disabled"
+      },
       "author": "zsavajji",
       "maintainer": "T-REX-XP",
       "source": "https://github.com/T-REX-XP/camlog-patch",
@@ -16,9 +19,16 @@
       "packageId": "camera-log",
       "version": "0.1.0.1",
       "platform": "BlackBerry 10",
-      "firmware": ["10.3.3"],
-      "devices": ["Classic (MSM8960)", "Passport (MSM8974)"],
-      "requires": ["AutoRoot root installer"],
+      "firmware": [
+        "10.3.3"
+      ],
+      "devices": [
+        "Classic (MSM8960)",
+        "Passport (MSM8974)"
+      ],
+      "requires": [
+        "AutoRoot root installer"
+      ],
       "license": "Unspecified",
       "risk": "Writes the camera service process memory as root; unknown library bytes are refused.",
       "state": "installable",
@@ -27,7 +37,259 @@
         "url": "https://t-rex-xp.github.io/bc-manager/addons/camera-log-0.1.0.1.zip",
         "sourceUrl": "https://github.com/T-REX-XP/camlog-patch/releases/download/v0.1.0.1/camera-log.zip",
         "sha256": "e667020c5a99ad6614956350e64b4dd194a657e9e0f5741cde24d9a5265939e2",
-        "size": 6130
+        "size": 6130,
+        "repositoryPath": "addons/camera-log/0.1.0.1.zip"
+      }
+    },
+    {
+      "id": "appworld",
+      "name": "BlackBerry World",
+      "summary": "Restores BlackBerry World access through a prepared local bridge.",
+      "icon": {
+        "path": "icons/appworld.png",
+        "alt": "BlackBerry World icon"
+      },
+      "author": "BlackCurrant contributors",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/bb10_patcher4",
+      "support": "https://github.com/T-REX-XP/bc-manager/issues",
+      "packageId": "appworld",
+      "version": "2026.12.25.0",
+      "platform": "BlackBerry 10",
+      "firmware": [
+        "10.3.3; matching stock files required"
+      ],
+      "devices": [
+        "Compatible BlackBerry 10 devices"
+      ],
+      "requires": [
+        "Prepared Neo Bridge",
+        "AutoRoot root installer"
+      ],
+      "license": "Unspecified",
+      "risk": "Changes BlackBerry World network handling and private file mappings.",
+      "state": "installable",
+      "artifact": {
+        "version": "2026.12.25.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/appworld-2026.12.25.0.zip",
+        "repositoryPath": "addons/appworld/2026.12.25.0.zip",
+        "sha256": "5a621c0b9c4586b5f191cf6c7b4a494e483d0fd4948ef149e7c62b607b8a8c53",
+        "size": 20593
+      }
+    },
+    {
+      "id": "bbid",
+      "name": "BlackBerry ID",
+      "summary": "Repairs BlackBerry ID sign-in on supported firmware.",
+      "icon": {
+        "path": "icons/bbid.png",
+        "alt": "BlackBerry ID icon"
+      },
+      "author": "BlackCurrant contributors",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/bb10_patcher4",
+      "support": "https://github.com/T-REX-XP/bc-manager/issues",
+      "packageId": "bbid-fix",
+      "version": "2026.12.25.0",
+      "platform": "BlackBerry 10",
+      "firmware": [
+        "10.3.3; matching stock files required"
+      ],
+      "devices": [
+        "Compatible BlackBerry 10 devices"
+      ],
+      "requires": [
+        "AutoRoot root installer"
+      ],
+      "license": "Unspecified",
+      "risk": "Changes the system BlackBerry ID agent.",
+      "state": "installable",
+      "artifact": {
+        "version": "2026.12.25.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/bbid-2026.12.25.0.zip",
+        "repositoryPath": "addons/bbid/2026.12.25.0.zip",
+        "sha256": "2abf038086d491ee9ce3551b3229596b451ae24d5856bd31d74ed642791670b7",
+        "size": 6297
+      }
+    },
+    {
+      "id": "geolocation",
+      "name": "Location services",
+      "summary": "Restores network location requests through a prepared local bridge.",
+      "icon": {
+        "path": "icons/geolocation.png",
+        "alt": "Location services icon"
+      },
+      "author": "BlackCurrant contributors",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/bb10_patcher4",
+      "support": "https://github.com/T-REX-XP/bc-manager/issues",
+      "packageId": "geolocation",
+      "version": "2026.12.25.0",
+      "platform": "BlackBerry 10",
+      "firmware": [
+        "10.3.3; matching stock files required"
+      ],
+      "devices": [
+        "Compatible BlackBerry 10 devices"
+      ],
+      "requires": [
+        "Prepared Neo Bridge",
+        "AutoRoot root installer"
+      ],
+      "license": "Unspecified",
+      "risk": "Changes the system location provider.",
+      "state": "installable",
+      "artifact": {
+        "version": "2026.12.25.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/geolocation-2026.12.25.0.zip",
+        "repositoryPath": "addons/geolocation/2026.12.25.0.zip",
+        "sha256": "0d74c44f9401bce2de24c3b44087e23ebde5f968e0132566c0b09550b160fab0",
+        "size": 4209
+      }
+    },
+    {
+      "id": "maps",
+      "name": "Maps",
+      "summary": "Restores Maps tiles and guidance through a prepared local bridge.",
+      "icon": {
+        "path": "icons/maps.png",
+        "alt": "Maps icon"
+      },
+      "author": "BlackCurrant contributors",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/bb10_patcher4",
+      "support": "https://github.com/T-REX-XP/bc-manager/issues",
+      "packageId": "maps",
+      "version": "2026.12.25.0",
+      "platform": "BlackBerry 10",
+      "firmware": [
+        "10.3.3; matching stock files required"
+      ],
+      "devices": [
+        "Compatible BlackBerry 10 devices"
+      ],
+      "requires": [
+        "Prepared Neo Bridge with Maps routing",
+        "AutoRoot root installer"
+      ],
+      "license": "Unspecified",
+      "risk": "Changes Maps application files and network routing.",
+      "state": "installable",
+      "artifact": {
+        "version": "2026.12.25.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/maps-2026.12.25.0.zip",
+        "repositoryPath": "addons/maps/2026.12.25.0.zip",
+        "sha256": "82a9d9a4fc0850318500ddd327b979f3603eb946d15e773b76802e33b60a251b",
+        "size": 6225855
+      }
+    },
+    {
+      "id": "uds-register",
+      "name": "Hub Registration Utility",
+      "summary": "Adds the native Hub registration utility for authorized integrations.",
+      "icon": {
+        "path": "icons/uds-register.png",
+        "alt": "Hub Registration Utility icon"
+      },
+      "author": "BlackCurrant contributors",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/bb10_patcher4",
+      "support": "https://github.com/T-REX-XP/bc-manager/issues",
+      "packageId": "uds_register",
+      "version": "2026.12.25.0",
+      "platform": "BlackBerry 10",
+      "firmware": [
+        "10.3.3; matching stock files required"
+      ],
+      "devices": [
+        "Compatible BlackBerry 10 devices"
+      ],
+      "requires": [
+        "Authorized Hub integration",
+        "AutoRoot root installer"
+      ],
+      "license": "Unspecified",
+      "risk": "Installs a root utility; account provisioning requires separate authorization.",
+      "state": "installable",
+      "artifact": {
+        "version": "2026.12.25.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/uds-register-2026.12.25.0.zip",
+        "repositoryPath": "addons/uds-register/2026.12.25.0.zip",
+        "sha256": "e8fc0870c600bf5bb47033d0df56e9e9dd5901e78eb530962ab3cc683f56a836",
+        "size": 19757
+      }
+    },
+    {
+      "id": "vpn-profile-sync",
+      "name": "VPN Profile Sync",
+      "summary": "Keeps VPN profiles aligned with the prepared local bridge.",
+      "icon": {
+        "path": "icons/vpn-profile-sync.png",
+        "alt": "VPN Profile Sync icon"
+      },
+      "author": "BlackCurrant contributors",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/bb10_patcher4",
+      "support": "https://github.com/T-REX-XP/bc-manager/issues",
+      "packageId": "vpn-profile-sync",
+      "version": "2026.12.25.0",
+      "platform": "BlackBerry 10",
+      "firmware": [
+        "10.3.3; matching stock files required"
+      ],
+      "devices": [
+        "Compatible BlackBerry 10 devices"
+      ],
+      "requires": [
+        "Prepared Neo Bridge",
+        "AutoRoot root installer"
+      ],
+      "license": "Unspecified",
+      "risk": "Changes VPN profile synchronization behavior.",
+      "state": "installable",
+      "artifact": {
+        "version": "2026.12.25.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/vpn-profile-sync-2026.12.25.0.zip",
+        "repositoryPath": "addons/vpn-profile-sync/2026.12.25.0.zip",
+        "sha256": "2b2c293a442080f3c55dad4dfeae7559dfe46a4a1a3fad47ffe0dc315dfb081b",
+        "size": 2872194
+      }
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "summary": "Restores Weather data through a prepared local bridge.",
+      "icon": {
+        "path": "icons/weather.png",
+        "alt": "Weather icon"
+      },
+      "author": "BlackCurrant contributors",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/bb10_patcher4",
+      "support": "https://github.com/T-REX-XP/bc-manager/issues",
+      "packageId": "gYABgKOf0EhVEWtCxrbBQ00sPSg",
+      "version": "2026.12.25.0",
+      "platform": "BlackBerry 10",
+      "firmware": [
+        "10.3.3; matching stock files required"
+      ],
+      "devices": [
+        "Compatible BlackBerry 10 devices"
+      ],
+      "requires": [
+        "Prepared Neo Bridge",
+        "AutoRoot root installer"
+      ],
+      "license": "Unspecified",
+      "risk": "Changes the Weather application and its service libraries.",
+      "state": "installable",
+      "artifact": {
+        "version": "2026.12.25.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/weather-2026.12.25.0.zip",
+        "repositoryPath": "addons/weather/2026.12.25.0.zip",
+        "sha256": "6c528d422be6ea9e5207be6bb772c9b6eeb75deaeaefad382422ae03e1e34c69",
+        "size": 1191557
       }
     }
   ]
