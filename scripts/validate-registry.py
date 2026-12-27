@@ -18,7 +18,7 @@ for addon in data["addons"]:
     assert addon["id"] not in seen
     seen.add(addon["id"])
     assert addon["state"] in ("source-only", "installable")
-    for key in ("source", "support", "upstream"):
+    for key in ("source", "support", "upstream", "sourceRelease"):
         if addon.get(key):
             parsed = urlparse(addon[key])
             assert parsed.scheme == "https" and parsed.netloc

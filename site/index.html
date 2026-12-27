@@ -32,7 +32,8 @@
           details.append(node('dt',label),node('dd',value));
         }
         card.append(details);
-        for(const [label,url] of [['Source',a.source],['Support',a.support]]){
+        for(const [label,url] of [['Source',a.source],['Release',a.sourceRelease],['Support',a.support]]){
+          if(!url)continue;
           const link=node('a',label); link.href=url; link.rel='noopener noreferrer'; link.target='_blank'; card.append(link,node('span',' · '));
         }
         list.append(card);

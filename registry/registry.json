@@ -11,6 +11,7 @@
       "source": "https://github.com/T-REX-XP/camlog-patch",
       "upstream": "https://github.com/zsavajji/camlog-patch",
       "support": "https://github.com/T-REX-XP/camlog-patch/issues",
+      "sourceRelease": "https://github.com/T-REX-XP/camlog-patch/releases/tag/v0.1.0.1",
       "packageId": "camera-log",
       "version": "0.1.0.1",
       "platform": "BlackBerry 10",
