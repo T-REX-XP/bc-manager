@@ -1,5 +1,4 @@
 name: Build and release BC Manager BAR
-
 on:
   push:
     tags: ['bc-manager-v*']
@@ -10,26 +9,23 @@ on:
         type: string
         required: true
       publish:
-        description: Publish the verified files to GitHub Releases
+        description: Publish verified files to GitHub Releases
         type: boolean
         default: false
       prerelease:
-        description: Mark the GitHub Release as a prerelease
+        description: Mark the release as a prerelease
         type: boolean
         default: true
-
 permissions:
   contents: read
-
 concurrency:
   group: bc-manager-bar-release
   cancel-in-progress: false
-
 jobs:
   build:
     if: github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: [self-hosted, Windows, X64, bb10-release]
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     outputs:
       version: ${{ steps.build.outputs.version }}
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
@@ -37,65 +33,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Build and verify the install set
+      - name: Build and verify install set
         id: build
-        shell: pwsh
         env:
           BCM_BUILD_NUMBER: ${{ inputs.build_number }}
           BCM_RELEASE_PUBLIC_KEY: ${{ vars.BCM_RELEASE_PUBLIC_KEY }}
+        shell: bash
         run: |
-          $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            if ($env:GITHUB_REF_NAME -notmatch '^bc-manager-v([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$') { throw 'Use tag bc-manager-vMAJOR.MINOR.PATCH.BUILD.' }
-            $descriptor = [xml](Get-Content -Raw src/native/bcm-manager/bar-descriptor.xml)
-            if ($Matches[1] -ne [string]$descriptor.qnx.versionNumber) { throw 'Tag version must match bar-descriptor.xml.' }
-            $env:BCM_BUILD_NUMBER = $Matches[2]
-          }
-          if ($env:BCM_BUILD_NUMBER -notmatch '^(0|[1-9][0-9]{0,4})$' -or [int]$env:BCM_BUILD_NUMBER -gt 65535) {
-            throw 'Use a BB10 build number from 0 to 65535.'
-          }
-          if (-not $env:BB10_NDK -or -not $env:JAVA_HOME) {
-            throw 'Configure BB10_NDK and JAVA_HOME for the runner account.'
-          }
-          $dockerOS = docker info --format '{{.OSType}}'
-          if ($LASTEXITCODE -ne 0 -or $dockerOS -ne 'linux') { throw 'The runner needs a Linux Docker engine.' }
-          $publicPem = $env:BCM_RELEASE_PUBLIC_KEY
-          if (-not $publicPem -or $publicPem.Trim() -cnotmatch '\A-----BEGIN PUBLIC KEY-----\r?\n[A-Za-z0-9+/=\r\n]+\r?\n-----END PUBLIC KEY-----\z') {
-            throw 'Set BCM_RELEASE_PUBLIC_KEY to the existing publisher public PEM.'
-          }
-
-          $scratch = Join-Path $env:RUNNER_TEMP "bc-manager-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          $key = Join-Path $scratch 'release-key.pem'
-          $output = Join-Path $scratch 'build'
-          $assets = Join-Path $scratch 'assets'
-          New-Item -ItemType Directory -Path $scratch | Out-Null
-          [IO.File]::WriteAllText($key, $publicPem.Trim() + "`n")
-          $publicKeyInfo = & openssl rsa -pubin -in $key -text -noout
-          if ($LASTEXITCODE -ne 0 -or ($publicKeyInfo -join ' ') -notmatch 'Public-Key:\s*\(([0-9]+) bit\)' -or [int]$Matches[1] -lt 2048) {
-            throw 'The publisher public PEM must contain an RSA key of at least 2048 bits.'
-          }
-
-          ./scripts/build-bcm-manager.ps1 -Ndk $env:BB10_NDK -JavaHome $env:JAVA_HOME `
-            -ReleasePublicKey $key -BuildNumber ([int]$env:BCM_BUILD_NUMBER) -OutputDirectory $output
-          $receipt = Get-Content -Raw -LiteralPath (Join-Path $output 'build-receipt.json') | ConvertFrom-Json
-          $versionedReceipt = "build-receipt-$($receipt.version).json"
-          py -3 -B scripts/verify-bcm-build.py --receipt (Join-Path $output $versionedReceipt) --check-source
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          New-Item -ItemType Directory -Path $assets | Out-Null
-          $names = @($receipt.barFile, $receipt.bootstrapFile, $versionedReceipt)
-          $checksums = foreach ($name in $names) {
-            $file = Join-Path $output $name
-            Copy-Item -LiteralPath $file -Destination $assets
-            "$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant())  $name"
-          }
-          [IO.File]::WriteAllText((Join-Path $assets 'SHA256SUMS'), ($checksums -join "`n") + "`n")
-          "version=$($receipt.version)" >> $env:GITHUB_OUTPUT
-          "assets=$assets" >> $env:GITHUB_OUTPUT
-          "Verified BC Manager $($receipt.version) BAR and matching bootstrap." >> $env:GITHUB_STEP_SUMMARY
-
-      - name: Upload install files
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^bc-manager-v([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]
+            descriptor_version=$(sed -n 's|.*<versionNumber>\([^<]*\)</versionNumber>.*|\1|p' src/native/bcm-manager/bar-descriptor.xml)
+            [[ "${BASH_REMATCH[1]}" == "$descriptor_version" ]]
+            BCM_BUILD_NUMBER="${BASH_REMATCH[2]}"
+          fi
+          [[ "$BCM_BUILD_NUMBER" =~ ^(0|[1-9][0-9]{0,4})$ ]]
+          (( 10#$BCM_BUILD_NUMBER <= 65535 ))
+          [[ "$BCM_RELEASE_PUBLIC_KEY" == '-----BEGIN PUBLIC KEY-----'* ]]
+          scratch="$RUNNER_TEMP/bc-manager-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$scratch/build" "$scratch/assets"
+          printf '%s\n' "$BCM_RELEASE_PUBLIC_KEY" > "$scratch/release-key.pem"
+          openssl rsa -pubin -in "$scratch/release-key.pem" -text -noout | grep -Eq 'Public-Key: \((2048|3072|4096) bit\)'
+          bash scripts/build-bcm-linux.sh "$BCM_BUILD_NUMBER" "$scratch/release-key.pem" "$scratch/build"
+          version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$scratch/build/build-receipt.json")
+          python3 -B scripts/verify-bcm-build.py --receipt "$scratch/build/build-receipt-$version.json" --check-source
+          for name in "bc-manager-$version.bar" "bc-manager-bootstrap-$version.zip" "build-receipt-$version.json"; do
+            cp "$scratch/build/$name" "$scratch/assets/$name"
+          done
+          (cd "$scratch/assets" && sha256sum * > SHA256SUMS)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "assets=$scratch/assets" >> "$GITHUB_OUTPUT"
+      - name: Upload verified install files
         id: upload
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -103,11 +71,10 @@ jobs:
           path: ${{ steps.build.outputs.assets }}
           if-no-files-found: error
           compression-level: 0
-
   publish:
     if: github.ref_type == 'tag' || inputs.publish
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
@@ -115,24 +82,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Download the verified build
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           artifact-ids: ${{ needs.build.outputs.artifact-id }}
-          path: dist/bc-manager-release
+          path: dist/release
           digest-mismatch: error
-
-      - name: Verify the release files
-        shell: bash
-        env:
-          BCM_VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          [[ "$BCM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          python3 -B scripts/verify-bcm-build.py --receipt "dist/bc-manager-release/build-receipt-$BCM_VERSION.json" --check-source
-          (cd dist/bc-manager-release && sha256sum --strict --check SHA256SUMS)
-
-      - name: Publish GitHub Release
+      - name: Verify and publish release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,26 +95,21 @@ jobs:
           BCM_VERSION: ${{ needs.build.outputs.version }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
+          set -euo pipefail
+          [[ "$BCM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          python3 -B scripts/verify-bcm-build.py --receipt "dist/release/build-receipt-$BCM_VERSION.json" --check-source
+          (cd dist/release && sha256sum --strict --check SHA256SUMS)
           tag="bc-manager-v$BCM_VERSION"
-          assets=(
-            "dist/bc-manager-release/bc-manager-$BCM_VERSION.bar"
-            "dist/bc-manager-release/bc-manager-bootstrap-$BCM_VERSION.zip"
-            "dist/bc-manager-release/build-receipt-$BCM_VERSION.json"
-            "dist/bc-manager-release/SHA256SUMS"
-          )
-          options=(--verify-tag --title "BC Manager $BCM_VERSION" --latest=false --notes-file -)
-          if [[ "$PRERELEASE" == "true" ]]; then options+=(--prerelease); fi
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" == "$tag" ]]
           else
-            gh api --method POST "repos/$GH_REPO/git/refs" \
-              -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null
+            gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null
           fi
-          gh release create "$tag" "${assets[@]}" "${options[@]}" <<EOF
-          Install the matching bootstrap ZIP on a compatible AutoRoot v4 phone running BB10 10.3.1 or newer. It includes the BAR, worker, and verifier. The separate BAR is the unsigned app build for that same environment.
-
-          Keep the versioned build receipt beside the BAR and ZIP for the desktop deployer. Check both downloads against SHA256SUMS.
-
-          [Setup and maintenance](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/BCM_OPERATIONS.md)
-          EOF
-          echo "Release: https://github.com/$GH_REPO/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
+          options=(--repo "$GH_REPO" --verify-tag --title "BC Manager $BCM_VERSION" --latest=false
+            --notes 'Unsigned BAR and matching AutoRoot bootstrap for BB10 10.3.1 or newer. Verify all files with SHA256SUMS. The catalog signing key is separate.')
+          if [[ "$PRERELEASE" == true || -z "$PRERELEASE" ]]; then options+=(--prerelease); fi
+          gh release create "$tag" \
+            "dist/release/bc-manager-$BCM_VERSION.bar" \
+            "dist/release/bc-manager-bootstrap-$BCM_VERSION.zip" \
+            "dist/release/build-receipt-$BCM_VERSION.json" \
+            dist/release/SHA256SUMS "${options[@]}"

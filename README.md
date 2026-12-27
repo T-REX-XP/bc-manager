@@ -38,8 +38,8 @@ The app's Community patches action expects
 
 `host.yml` checks the registry, Go services and native host fixtures on every
 push and pull request. `bc-manager-release.yml` builds the BAR and matching
-bootstrap on a Windows runner labeled `bb10-release` with the BB10 10.3.1 NDK,
-Java 8 and a Linux Docker engine. Set the repository variable
+bootstrap on a GitHub hosted Ubuntu runner using pinned BB10 NDK and QNX Go
+Docker images. Set the repository variable
 `BCM_RELEASE_PUBLIC_KEY` to the existing catalog verification public PEM. Run
 the workflow on `main` with a new build number, or push a
 `bc-manager-vMAJOR.MINOR.PATCH.BUILD` tag matching `bar-descriptor.xml`.
