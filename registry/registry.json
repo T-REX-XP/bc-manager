@@ -6,6 +6,7 @@
       "id": "camera-log",
       "name": "Camera debug log off",
       "summary": "Reduces camera service CPU use by disabling Qualcomm's encrypted debug RAM log.",
+      "icon": {"path": "icons/camera-log.svg", "alt": "Camera lens with a disabled log indicator"},
       "author": "zsavajji",
       "maintainer": "T-REX-XP",
       "source": "https://github.com/T-REX-XP/camlog-patch",

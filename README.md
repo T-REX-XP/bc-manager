@@ -1,9 +1,10 @@
 # BC Manager
 
 Standalone BlackBerry 10 Cascades app and service for installing reviewed
-AutoRoot add-ons. The phone app accepts only the existing publisher-signed
-catalog. The [community registry](registry/README.md) and [static site](site/)
-are discovery surfaces; a listing alone cannot authorize an install.
+AutoRoot add-ons. The phone app installs only from the publisher-signed catalog
+and reads the [community registry](registry/README.md) for a separate discovery
+list. The [static site](site/) reads the same registry. A listing alone cannot
+authorize an install.
 
 ## Layout
 

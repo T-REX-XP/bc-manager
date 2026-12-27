@@ -20,6 +20,8 @@ import (
 
 const originHost = "bcm.blackcurrant.cloud"
 const origin = "https://" + originHost
+const registryURL = "https://t-rex-xp.github.io/bc-manager/registry.json"
+const registryOrigin = "https://t-rex-xp.github.io"
 const legacyOrigin = "https://bcm.futurein.cloud"
 const maximumBytes int64 = 128 * 1024 * 1024
 
@@ -67,8 +69,10 @@ func download(client *http.Client, target, allowedOrigin string, limit int64, ou
 	if err != nil {
 		return err
 	}
-	if err := addTelemetry(request); err != nil {
-		return err
+	if allowedOrigin != registryOrigin {
+		if err := addTelemetry(request); err != nil {
+			return err
+		}
 	}
 	request.Header.Set("Accept-Encoding", "identity")
 	response, err := client.Do(request)
@@ -130,7 +134,11 @@ func run() error {
 		client.Timeout = 15 * time.Second
 		return reportInventory(client)
 	}
-	return download(client, os.Args[1], origin, limit, os.Stdout)
+	allowedOrigin := origin
+	if os.Args[1] == registryURL && limit <= 512*1024 {
+		allowedOrigin = registryOrigin
+	}
+	return download(client, os.Args[1], allowedOrigin, limit, os.Stdout)
 }
 
 func main() {

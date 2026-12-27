@@ -6,6 +6,10 @@ int main(int argc, char **argv) {
         QStringList args = app.arguments();
         if (args.size() == 3 && args[1] == "failure-log") {
             bcm::run("/bin/sh", QStringList() << "-c" << "echo 'Error: fixture failure'; exit 7", QByteArray(), 10000, args[2]);
+        } else if (args.size() == 3 && args[1] == "registry") {
+            QList<bcm::RegistryAddon> addons = bcm::parseRegistry(bcm::readFile(args[2], 512 * 1024));
+            foreach (bcm::RegistryAddon addon, addons)
+                printf("%s\t%s\t%s\n", addon.id.toUtf8().constData(), addon.state.toUtf8().constData(), addon.icon.toUtf8().constData());
         } else if (args.size() == 3 && args[1] == "application-bar") {
             printf("%s\n", bcm::inspectApplicationBAR(args[2]).toUtf8().constData());
         } else if (args.size() == 4 && args[1] == "authors") {

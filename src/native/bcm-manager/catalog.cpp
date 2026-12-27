@@ -122,6 +122,54 @@ static QByteArray base64(const QString &text) {
     QByteArray encoded = text.toLatin1(), decoded = QByteArray::fromBase64(encoded);
     require(decoded.toBase64() == encoded, "Invalid base64 in catalog."); return decoded;
 }
+static QStringList registryStrings(cJSON *node, const char *name) {
+    cJSON *array = field(node, name);
+    require(cJSON_IsArray(array) && cJSON_GetArraySize(array) > 0 && cJSON_GetArraySize(array) <= 32,
+        "Invalid registry list: " + QString::fromLatin1(name));
+    QStringList values;
+    for (cJSON *item = array->child; item; item = item->next) {
+        require(cJSON_IsString(item), "Invalid registry list item.");
+        QString value = QString::fromUtf8(item->valuestring).trimmed();
+        require(!value.isEmpty() && value.size() <= 256, "Invalid registry list text.");
+        values << value;
+    }
+    return values;
+}
+QList<RegistryAddon> parseRegistry(const QByteArray &bytes) {
+    require(bytes.size() <= 512 * 1024, "Registry exceeds 512 KiB.");
+    Json document(bytes); uniqueKeys(document.root);
+    require(numberField(document.root, "schemaVersion", 1) == 1, "Unsupported registry schema.");
+    cJSON *addons = field(document.root, "addons");
+    require(cJSON_IsArray(addons) && cJSON_GetArraySize(addons) <= 256, "Invalid registry add-ons.");
+    QList<RegistryAddon> result; QSet<QString> ids;
+    for (cJSON *item = addons->child; item; item = item->next) {
+        RegistryAddon a;
+        a.id = stringField(item, "id"); a.name = stringField(item, "name");
+        a.summary = stringField(item, "summary"); a.author = stringField(item, "author");
+        a.maintainer = stringField(item, "maintainer"); a.source = stringField(item, "source");
+        a.support = stringField(item, "support"); a.sourceRelease = optionalString(item, "sourceRelease", "");
+        a.packageId = stringField(item, "packageId"); a.version = stringField(item, "version");
+        a.platform = stringField(item, "platform"); a.license = stringField(item, "license");
+        a.risk = stringField(item, "risk"); a.state = stringField(item, "state");
+        cJSON *icon = field(item, "icon");
+        a.icon = stringField(icon, "path");
+        require(QRegExp("icons/[a-z0-9-]+\\.svg").exactMatch(a.icon) &&
+            !stringField(icon, "alt").trimmed().isEmpty(), "Invalid registry icon.");
+        a.firmware = registryStrings(item, "firmware"); a.devices = registryStrings(item, "devices");
+        a.requires = registryStrings(item, "requires");
+        require(QRegExp("[a-z0-9]+(-[a-z0-9]+)*").exactMatch(a.id) && !ids.contains(a.id),
+            "Invalid or duplicate registry ID.");
+        require(safeName(a.packageId) && validVersion(a.version) &&
+            (a.state == "source-only" || a.state == "installable") &&
+            !a.name.isEmpty() && !a.summary.isEmpty() && !a.author.isEmpty() &&
+            !a.maintainer.isEmpty() && !a.platform.isEmpty() && !a.license.isEmpty() && !a.risk.isEmpty(),
+            "Incomplete registry add-on.");
+        require(httpsUrl(a.source) && httpsUrl(a.support) &&
+            (a.sourceRelease.isEmpty() || httpsUrl(a.sourceRelease)), "Invalid registry link.");
+        ids.insert(a.id); result << a;
+    }
+    return result;
+}
 QMap<QString, QString> bridgeIdentityFiles(const QByteArray &configuration) {
     Json document(configuration); uniqueKeys(document.root);
     cJSON *services = field(document.root, "services");

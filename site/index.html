@@ -1,45 +1,16 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BC Manager · Community patches</title>
-  <style>
-    :root{color-scheme:dark; font:16px/1.5 system-ui,sans-serif; background:#101a18; color:#f2f5ee}
-    body{max-width:960px;margin:auto;padding:2rem 1rem} a{color:#a6e3ba} header{padding:2rem 0;border-bottom:1px solid #426055}
-    h1{font-size:clamp(2rem,6vw,4rem);line-height:1.1;margin:.25rem 0} .sub{color:#bdd0c5;max-width:45rem}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;margin:2rem 0}
-    article{border:1px solid #426055;border-radius:14px;padding:1.25rem;background:#1a2823}
-    .tag{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:#d9ce89}
-    dt{color:#aebeb4}dd{margin:0 0 .65rem}footer{color:#bdd0c5;border-top:1px solid #426055;padding-top:1rem}
-  </style>
-</head>
-<body>
-  <header><p class="tag">BlackBerry 10 · AutoRoot</p><h1>Community patches</h1>
-  <p class="sub">Explore public add-ons for BC Manager. Listings describe source and compatibility; installation requires a separately reviewed, signed BC Manager catalog release.</p></header>
-  <main><div id="status" role="status">Loading registry…</div><div id="addons" class="grid"></div></main>
-  <footer><p>Have an add-on? <a href="https://github.com/T-REX-XP/bc-manager/blob/main/registry/README.md">Submit a registry entry</a>.</p></footer>
-  <script>
-    const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
-    fetch('./registry.json').then(r=>{if(!r.ok)throw Error('Registry unavailable');return r.json()}).then(data=>{
-      if(data.schemaVersion!==1||!Array.isArray(data.addons))throw Error('Unsupported registry');
-      const list=document.getElementById('addons');
-      for(const a of data.addons){
-        const card=node('article',''); card.append(node('p',a.state==='installable'?'Installable from signed catalog':'Source available'));
-        card.append(node('h2',a.name),node('p',a.summary));
-        const details=node('dl','');
-        for(const [label,value] of [['Package',a.packageId+' · '+a.version],['Devices',a.devices.join(', ')],['Firmware',a.firmware.join(', ')],['License',a.license],['Risk',a.risk]]){
-          details.append(node('dt',label),node('dd',value));
-        }
-        card.append(details);
-        for(const [label,url] of [['Source',a.source],['Release',a.sourceRelease],['Support',a.support]]){
-          if(!url)continue;
-          const link=node('a',label); link.href=url; link.rel='noopener noreferrer'; link.target='_blank'; card.append(link,node('span',' · '));
-        }
-        list.append(card);
-      }
-      document.getElementById('status').textContent=data.addons.length+' add-on'+(data.addons.length===1?'':'s');
-    }).catch(e=>{document.getElementById('status').textContent=e.message});
-  </script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10251e"><title>Community add-ons · BC Manager</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#f1f5ee;background:#0d1d18;color-scheme:dark}*{box-sizing:border-box}body{margin:0}a{color:#a6e8bd}button,input,select{font:inherit}.wrap{width:min(1200px,100% - 2rem);margin:auto}header{background:radial-gradient(circle at 85% 12%,#28634b,transparent 38%),linear-gradient(145deg,#173b2c,#10251e);border-bottom:1px solid #3c6853;padding:1.2rem 0 3rem}nav{display:flex;justify-content:space-between;align-items:center;gap:1rem}nav a{text-decoration:none;border:1px solid #7ba98c;border-radius:99px;padding:.4rem .8rem}.eyebrow{color:#b4dbb8;text-transform:uppercase;letter-spacing:.14em;font-size:.75rem;font-weight:700;margin:3.5rem 0 .6rem}h1{font-size:clamp(2.4rem,7vw,5rem);line-height:1.05;letter-spacing:-.05em;margin:0}header p:last-child{max-width:670px;color:#c4d8c9;font-size:1.08rem}main{padding:2rem 0 4rem}.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.8rem}label{display:block;color:#cad8cb;font-size:.82rem;font-weight:700;margin-bottom:.35rem}input,select{width:100%;background:#172c23;color:#f1f5ee;border:1px solid #63816b;border-radius:10px;padding:.75rem;min-height:48px}:focus-visible{outline:2px solid #b7e5a5;outline-offset:2px}#status{color:#b7c8b7;margin:1.2rem 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:1rem}article{background:#172a22;border:1px solid #385543;border-radius:18px;padding:1.35rem;display:flex;flex-direction:column;box-shadow:0 10px 24px #07130d55}.cardhead{display:flex;align-items:center;gap:1rem}.icon{width:68px;height:68px;border-radius:15px;background:#244536;object-fit:cover}.badge{display:inline-block;background:#31563e;color:#daf1d4;border-radius:99px;padding:.2rem .65rem;font-size:.76rem;font-weight:700}.badge.source{background:#594b2e;color:#f5e4b7}h2{font-size:1.25rem;line-height:1.2;margin:.5rem 0 .1rem}.summary{color:#c4d6c6;min-height:3rem}dl{display:grid;grid-template-columns:5.7rem 1fr;gap:.35rem .7rem;font-size:.9rem;margin:.5rem 0 1.2rem}dt{color:#a9c1ae}dd{margin:0;overflow-wrap:anywhere}.links{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:auto}.links a{border:1px solid #668b70;border-radius:8px;padding:.45rem .65rem;text-decoration:none;font-weight:600}.links a:hover,nav a:hover{background:#294b36}.pager{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1.8rem}.pager button{background:#234735;color:#fff;border:1px solid #73997a;border-radius:8px;padding:.55rem .9rem;cursor:pointer}.pager button:disabled{opacity:.45}footer{border-top:1px solid #385543;color:#b9cbbd;padding:2rem 0 3rem}@media(max-width:600px){header{padding-bottom:2rem}.eyebrow{margin-top:2.5rem}.tools{grid-template-columns:1fr}.summary{min-height:0}.wrap{width:min(100% - 1.25rem,1200px)}}
+[hidden]{display:none!important}
+</style></head><body>
+<header><div class="wrap"><nav><strong>BC Manager</strong><a href="https://github.com/T-REX-XP/bc-manager">View project ↗</a></nav><p class="eyebrow">BlackBerry 10 · AutoRoot</p><h1>Community add-ons</h1><p>Explore patches from public projects. Check device compatibility and source details before installing. The phone app installs packages from its reviewed catalog.</p></div></header>
+<main class="wrap"><div class="tools"><div><label for="search">Search add-ons</label><input id="search" type="search" placeholder="Name, device, author, package…" autocomplete="off"></div><div><label for="filter">Availability</label><select id="filter"><option value="all">All add-ons</option><option value="source-only">Source available</option><option value="installable">Package published</option></select></div></div><p id="status" role="status" aria-live="polite">Loading registry…</p><div id="addons" class="grid"></div><div id="pager" class="pager" hidden><button id="previous" type="button">Previous</button><span id="pageLabel"></span><button id="next" type="button">Next</button></div></main>
+<footer><div class="wrap">Have an add-on? <a href="https://github.com/T-REX-XP/bc-manager/blob/main/registry/README.md">Submit a registry entry</a>.</div></footer>
+<script>
+const $=id=>document.getElementById(id),node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};let addons=[],page=0;const pageSize=9;
+function link(label,url){if(!url||!/^https:\/\/[^\s/]+/i.test(url))return null;const el=node('a',label);el.href=url;el.rel='noopener noreferrer';el.target='_blank';return el}
+function card(a){const el=node('article',''),head=node('div',''),icon=document.createElement('img');head.className='cardhead';icon.className='icon';icon.src=/^icons\/[a-z0-9-]+\.svg$/.test(a.icon?.path||'')?a.icon.path:'icons/default.svg';icon.alt=a.icon?.alt||'';icon.loading='lazy';const title=node('div',''),badge=node('span',a.state==='installable'?'Package published':'Source available');badge.className='badge'+(a.state==='source-only'?' source':'');title.append(badge,node('h2',a.name));head.append(icon,title);el.append(head);const summary=node('p',a.summary);summary.className='summary';el.append(summary);const details=node('dl','');for(const [label,value] of [['Version',a.version],['Devices',(a.devices||[]).join(', ')],['Firmware',(a.firmware||[]).join(', ')],['Author',a.author],['License',a.license],['Risk',a.risk]])details.append(node('dt',label),node('dd',value||'—'));el.append(details);const links=node('div','');links.className='links';for(const [label,url] of [['Source',a.source],['Release',a.sourceRelease],['Support',a.support]]){const anchor=link(label,url);if(anchor)links.append(anchor)}el.append(links);return el}
+function render(){const q=$('search').value.trim().toLocaleLowerCase(),state=$('filter').value,found=addons.filter(a=>(state==='all'||a.state===state)&&[a.name,a.summary,a.author,a.maintainer,a.packageId,...(a.devices||[]),...(a.firmware||[])].join(' ').toLocaleLowerCase().includes(q)),pages=Math.max(1,Math.ceil(found.length/pageSize));page=Math.min(page,pages-1);$('addons').replaceChildren(...found.slice(page*pageSize,(page+1)*pageSize).map(card));$('status').textContent=found.length?`${found.length} add-on${found.length===1?'':'s'} found`:'No add-ons match this search.';$('pager').hidden=pages<=1;$('previous').disabled=page===0;$('next').disabled=page>=pages-1;$('pageLabel').textContent=`Page ${page+1} of ${pages}`}
+$('search').addEventListener('input',()=>{page=0;render()});$('filter').addEventListener('change',()=>{page=0;render()});$('previous').addEventListener('click',()=>{page--;render()});$('next').addEventListener('click',()=>{page++;render()});fetch('./registry.json').then(r=>{if(!r.ok)throw Error('Registry unavailable');return r.json()}).then(data=>{if(data.schemaVersion!==1||!Array.isArray(data.addons))throw Error('Unsupported registry');addons=data.addons;render()}).catch(e=>{$('status').textContent=e.message});
+</script></body></html>

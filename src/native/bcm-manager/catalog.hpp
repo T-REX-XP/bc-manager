@@ -24,6 +24,12 @@ struct Failure {
     QString message;
     explicit Failure(const QString &text) : message(text) {}
 };
+struct RegistryAddon {
+    QString id, name, summary, author, maintainer, source, support, sourceRelease, icon;
+    QString packageId, version, platform, license, risk, state;
+    QStringList firmware, devices, requires;
+};
+QList<RegistryAddon> parseRegistry(const QByteArray &json);
 void require(bool condition, const QString &message);
 QByteArray readFile(const QString &path, qint64 limit);
 void writeFile(const QString &path, const QByteArray &data);

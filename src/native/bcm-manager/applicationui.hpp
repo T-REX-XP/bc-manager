@@ -26,6 +26,10 @@ class ApplicationUI : public QObject {
     Q_PROPERTY(QString themePreference READ themePreference NOTIFY themePreferenceChanged)
     Q_PROPERTY(QString coverTitle READ coverTitle NOTIFY changed)
     Q_PROPERTY(QString coverDetail READ coverDetail NOTIFY changed)
+    Q_PROPERTY(bb::cascades::DataModel* communityModel READ communityModel CONSTANT)
+    Q_PROPERTY(QString communityStatus READ communityStatus NOTIFY changed)
+    Q_PROPERTY(bool communityBusy READ communityBusy NOTIFY changed)
+    Q_PROPERTY(QVariantMap selectedCommunity READ selectedCommunity NOTIFY changed)
 public:
     explicit ApplicationUI(QObject *parent = 0);
     QString status() const { return m_status; }
@@ -46,6 +50,10 @@ public:
     QString themePreference() const { return m_themePreference; }
     QString coverTitle() const;
     QString coverDetail() const;
+    bb::cascades::DataModel *communityModel() { return &m_communityModel; }
+    QString communityStatus() const { return m_communityStatus; }
+    bool communityBusy() const { return m_communityBusy; }
+    QVariantMap selectedCommunity() const { return m_selectedCommunity; }
     float progress() const { return m_progress; }
     Q_INVOKABLE void check();
     Q_INVOKABLE void install();
@@ -57,6 +65,8 @@ public:
     Q_INVOKABLE void selectPackage(const QString &name);
     Q_INVOKABLE void cancelDownload();
     Q_INVOKABLE void setThemePreference(const QString &preference);
+    Q_INVOKABLE void refreshCommunity();
+    Q_INVOKABLE void selectCommunity(const QString &id);
 signals:
     void changed();
     void reviewReady();
@@ -71,6 +81,9 @@ private slots:
     void rootOutput();
     void rootFinished(int code, QProcess::ExitStatus state);
     void rootError(QProcess::ProcessError error);
+    void communityReceived();
+    void communityFinished(int code, QProcess::ExitStatus state);
+    void communityTimedOut();
 private:
     void fetch(const QString &url, qint64 maximum);
     void nextPackage();
@@ -90,6 +103,14 @@ private:
     QTimer m_timeout;
     QProcess m_root;
     bb::cascades::ArrayDataModel m_model;
+    bb::cascades::ArrayDataModel m_communityModel;
+    QProcess m_communityFetch;
+    QTimer m_communityTimeout;
+    QByteArray m_communityBody;
+    QList<bcm::RegistryAddon> m_communityAddons;
+    QVariantMap m_selectedCommunity;
+    QString m_communityStatus;
+    bool m_communityBusy;
     QMap<QString, QVariantMap> m_inventory;
     bcm::Catalog m_catalog;
     QList<bcm::Package> m_downloadPackages;

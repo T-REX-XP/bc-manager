@@ -100,6 +100,19 @@ func TestFixedOriginAndLimits(t *testing.T) {
 	}
 }
 
+func TestRegistryDoesNotSendDeviceTelemetry(t *testing.T) {
+	t.Setenv("BCM_META_DEVICE_PIN", "0123ABCD")
+	client := &http.Client{Transport: testTransport(func(request *http.Request) (*http.Response, error) {
+		if request.URL.String() != registryURL || request.Header.Get("X-Service-ID") != "" || request.Header.Get("X-Device-PIN") != "" {
+			t.Fatalf("unexpected registry request: %s %v", request.URL, request.Header)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+	})}
+	if err := download(client, registryURL, registryOrigin, 512*1024, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+}
+
 type testTransport func(*http.Request) (*http.Response, error)
 
 func (transport testTransport) RoundTrip(request *http.Request) (*http.Response, error) {

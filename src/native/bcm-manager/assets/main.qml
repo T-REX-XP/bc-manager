@@ -45,7 +45,10 @@ NavigationPane {
             ActionItem {
                 title: "Community patches"
                 imageSource: "asset:///icons/info.png"
-                onTriggered: Qt.openUrlExternally("https://t-rex-xp.github.io/bc-manager/")
+                onTriggered: {
+                    navigation.push(communityDefinition.createObject());
+                    manager.refreshCommunity();
+                }
             },
             ActionItem {
                 title: "Install application BAR"
@@ -216,6 +219,8 @@ NavigationPane {
             }
         },
         ComponentDefinition { id: packageDefinition; source: "PackagePage.qml" },
+        ComponentDefinition { id: communityDefinition; source: "CommunityPage.qml" },
+        ComponentDefinition { id: communityDetailDefinition; source: "CommunityDetailPage.qml" },
         ComponentDefinition { id: releaseDefinition; source: "ReleasePage.qml" },
         ComponentDefinition { id: logDefinition; source: "LogPage.qml" },
         ComponentDefinition { id: aboutDefinition; source: "AboutPage.qml" },

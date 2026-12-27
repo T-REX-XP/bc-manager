@@ -13,6 +13,7 @@
 #include <bb/device/HardwareInfo>
 using namespace bcm;
 static const char CatalogURL[] = "https://bcm.blackcurrant.cloud/api/v1/catalog";
+static const char RegistryURL[] = "https://t-rex-xp.github.io/bc-manager/registry.json";
 static QString packageIcon(const Package &p) {
     QString fallback = "asset:///packages/" + p.name + ".png";
     if (!QFileInfo(QCoreApplication::applicationDirPath() + "/assets/packages/" + p.name + ".png").isFile()) fallback = "asset:///packages/package.png";
@@ -42,6 +43,12 @@ ApplicationUI::ApplicationUI(QObject *parent) : QObject(parent), m_limit(0), m_r
     applyTheme();
     m_telemetry.setStandardOutputFile("/dev/null"); m_telemetry.setStandardErrorFile("/dev/null");
     m_status = "Checking available packages...";
+    m_communityBusy = false;
+    m_communityStatus = "Open Community patches to load the registry.";
+    m_communityTimeout.setSingleShot(true);
+    connect(&m_communityTimeout, SIGNAL(timeout()), this, SLOT(communityTimedOut()));
+    connect(&m_communityFetch, SIGNAL(readyReadStandardOutput()), this, SLOT(communityReceived()));
+    connect(&m_communityFetch, SIGNAL(finished(int,QProcess::ExitStatus)), this, SLOT(communityFinished(int,QProcess::ExitStatus)));
     m_catalogDirectory = QDir::homePath() + "/bcm-catalog";
     m_timeout.setSingleShot(true);
     connect(&m_timeout, SIGNAL(timeout()), this, SLOT(requestTimedOut()));
@@ -173,6 +180,64 @@ void ApplicationUI::check() {
     m_ready = false; m_recoveryAvailable = false; m_error.clear(); m_busy = true; m_index = -1; m_inventory.clear(); m_inventoryAt = 0;
     m_status = "Checking available packages..."; m_progress = 0; updateModel();
     try { fetch(QString::fromLatin1(CatalogURL), 1024 * 1024); } catch (const Failure &f) { fail(f.message); }
+}
+void ApplicationUI::refreshCommunity() {
+    if (m_communityBusy || m_communityFetch.state() != QProcess::NotRunning) return;
+    m_communityBody.clear(); m_communityBusy = true; m_communityStatus = "Loading community add-ons...";
+    m_communityTimeout.start(60000);
+    m_communityFetch.start(QCoreApplication::applicationDirPath() + "/bcm-fetch",
+        QStringList() << QString::fromLatin1(RegistryURL) << QString::number(512 * 1024));
+    emit changed();
+}
+void ApplicationUI::communityReceived() {
+    m_communityBody += m_communityFetch.readAllStandardOutput();
+    if (m_communityBody.size() > 512 * 1024) {
+        m_communityTimeout.stop(); m_communityFetch.kill(); m_communityBusy = false;
+        m_communityFetch.waitForFinished(3000);
+        m_communityStatus = "Registry exceeds 512 KiB."; emit changed();
+    }
+}
+void ApplicationUI::communityTimedOut() {
+    m_communityFetch.kill(); m_communityBusy = false;
+    m_communityFetch.waitForFinished(3000);
+    m_communityStatus = "Registry request timed out. Check your connection and retry."; emit changed();
+}
+void ApplicationUI::communityFinished(int code, QProcess::ExitStatus state) {
+    if (!m_communityBusy) return;
+    communityReceived(); if (!m_communityBusy) return;
+    m_communityTimeout.stop(); m_communityBusy = false;
+    if (state != QProcess::NormalExit || code != 0) {
+        m_communityStatus = "Could not load the registry. Check your connection and phone date.";
+        emit changed(); return;
+    }
+    try {
+        QList<RegistryAddon> addons = parseRegistry(m_communityBody);
+        m_communityAddons = addons; m_communityModel.clear();
+        foreach (RegistryAddon a, addons) {
+            QVariantMap row; row["id"] = a.id; row["title"] = a.name;
+            row["description"] = a.summary; row["version"] = a.version;
+            row["state"] = a.state;
+            QString localIcon = "assets/packages/" + a.id + ".png";
+            row["icon"] = QFileInfo(QCoreApplication::applicationDirPath() + "/" + localIcon).isFile()
+                ? "asset:///packages/" + a.id + ".png" : "asset:///packages/package.png";
+            m_communityModel.append(QVariant(row));
+        }
+        m_communityStatus = QString::number(addons.size()) + " community add-ons";
+    } catch (const Failure &f) { m_communityStatus = "Invalid registry: " + f.message; }
+    emit changed();
+}
+void ApplicationUI::selectCommunity(const QString &id) {
+    foreach (RegistryAddon a, m_communityAddons) if (a.id == id) {
+        QVariantMap row; row["title"] = a.name; row["summary"] = a.summary;
+        row["author"] = a.author; row["maintainer"] = a.maintainer;
+        row["source"] = a.source; row["support"] = a.support;
+        row["sourceRelease"] = a.sourceRelease; row["version"] = a.version;
+        row["packageId"] = a.packageId; row["platform"] = a.platform;
+        row["firmware"] = a.firmware.join(", "); row["devices"] = a.devices.join(", ");
+        row["requires"] = a.requires.join(", "); row["license"] = a.license;
+        row["risk"] = a.risk; row["state"] = a.state;
+        m_selectedCommunity = row; emit changed(); return;
+    }
 }
 void ApplicationUI::received() {
     if (!m_fetching) return;

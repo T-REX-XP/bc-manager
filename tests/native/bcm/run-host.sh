@@ -17,6 +17,7 @@ c++ -std=c++11 -fPIC -O2 -Wall -Wextra -Wno-deprecated-declarations \
     -I "$root/src/native/bcm-manager" \
     "$root/src/native/bcm-manager/catalog.cpp" "$root/tests/native/bcm/catalog_fixture.cpp" "$build/cJSON.o" \
     $(pkg-config --libs Qt5Core openssl libarchive) -o "$build/bcm-catalog-fixture"
+"$build/bcm-catalog-fixture" registry "$root/registry/registry.json"
 mkdir "$build/config"
 cp "$root/scripts/package-verify.sh" "$build/config/package-verify.sh"
 c++ -std=c++11 -fPIC -O2 -Wall -Wextra -Wno-deprecated-declarations \
