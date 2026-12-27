@@ -1,10 +1,9 @@
 # BC Manager
 
 Standalone BlackBerry 10 Cascades app and service for installing reviewed
-AutoRoot add-ons. The phone app installs only from the publisher-signed catalog
-and reads the [community registry](registry/README.md) for a separate discovery
-list. The [static site](site/) reads the same registry. A listing alone cannot
-authorize an install.
+AutoRoot add-ons. The phone app and [static site](site/) read the same
+[registry](registry/README.md). Installable entries provide an immutable ZIP,
+byte size, and SHA-256 digest; signatures are optional.
 
 ## Layout
 
@@ -32,8 +31,7 @@ backlog.
 
 GitHub Pages is published from `main` by `.github/workflows/pages.yml`. Enable
 Pages with **GitHub Actions** as the source after creating the remote repository.
-The app's Community patches action expects
-`https://t-rex-xp.github.io/bc-manager/`.
+The app loads `https://t-rex-xp.github.io/bc-manager/registry.json` on launch.
 
 ## GitHub pipelines
 
@@ -50,6 +48,6 @@ the QNX Go compiler output. It skips saving an image cache when runner disk
 space is low; the build still pulls the pinned images.
 
 The CamLog fork has its own pipeline that builds and verifies a versioned ARM
-ZIP and publishes it from a `vMAJOR.MINOR.PATCH.BUILD` tag. That source release
-does not enter the signed install catalog automatically. See [PLAN.md](PLAN.md)
-for the remaining review and handset gates.
+ZIP and publishes it from a `vMAJOR.MINOR.PATCH.BUILD` tag. The Pages workflow
+mirrors its ZIP after matching the registry's size and SHA-256. The phone app
+verifies those values again before a reviewed root install.

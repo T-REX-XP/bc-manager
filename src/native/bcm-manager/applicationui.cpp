@@ -49,6 +49,7 @@ ApplicationUI::ApplicationUI(QObject *parent) : QObject(parent), m_limit(0), m_r
     m_status = "Checking available packages...";
     m_communityBusy = false;
     m_communityReview = false;
+    m_communityRemoving = false;
     m_communityReceivedBytes = 0;
     m_communityStatus = "Open Community patches to load the registry.";
     m_communityTimeout.setSingleShot(true);
@@ -148,6 +149,8 @@ void ApplicationUI::updateModel() {
         QVariantMap row;
         row["name"] = a.id; row["title"] = a.name; row["version"] = a.version;
         row["community"] = true; row["state"] = a.state; row["canInstall"] = a.state == "installable";
+        row["installed"] = m_communityInstalled.contains(a.packageId);
+        row["installedVersion"] = m_communityInstalled.value(a.packageId);
         QString localIcon = "assets/packages/" + a.id + ".png";
         row["icon"] = QFileInfo(QCoreApplication::applicationDirPath() + "/" + localIcon).isFile()
             ? "asset:///packages/" + a.id + ".png" : "asset:///packages/package.png";
@@ -161,7 +164,7 @@ void ApplicationUI::fail(const QString &message) {
     m_applicationReview = false; m_applicationDigest.clear();
     if (m_fetch.state() != QProcess::NotRunning) { m_fetch.kill(); m_fetch.waitForFinished(3000); }
     if (m_communityDownload.state() != QProcess::NotRunning) { m_communityDownload.kill(); m_communityDownload.waitForFinished(3000); }
-    m_communityFile.close(); m_communityReview = false;
+    m_communityFile.close(); m_communityReview = false; m_communityRemoving = false;
     m_download.close(); m_error = message; m_status = "BCM needs attention"; m_busy = false; m_progress = 0;
     m_updatePlan.clear(); m_planApproval.clear();
     if (!m_installing) cleanupDownloads();
@@ -240,6 +243,11 @@ void ApplicationUI::communityFinished(int code, QProcess::ExitStatus state) {
         }
         m_communityStatus = QString::number(addons.size()) + " community add-ons";
         updateModel();
+        QStringList ids; foreach (RegistryAddon a, addons) ids << a.packageId;
+        if (!ids.isEmpty() && m_root.state() == QProcess::NotRunning) {
+            try { startRoot("--status-community", QString(), ids); }
+            catch (const Failure &f) { m_communityStatus += ". Installed state unavailable: " + f.message; }
+        }
     } catch (const Failure &f) { m_communityStatus = "Invalid registry: " + f.message; }
     recordRegistryStatus(m_communityStatus);
     emit changed();
@@ -254,12 +262,16 @@ void ApplicationUI::selectCommunity(const QString &id) {
         row["firmware"] = a.firmware.join(", "); row["devices"] = a.devices.join(", ");
         row["requires"] = a.requires.join(", "); row["license"] = a.license;
         row["risk"] = a.risk; row["state"] = a.state;
+        row["installed"] = m_communityInstalled.contains(a.packageId);
+        row["installedVersion"] = m_communityInstalled.value(a.packageId);
+        row["icon"] = QFileInfo(QCoreApplication::applicationDirPath() + "/assets/packages/" + a.id + ".png").isFile()
+            ? "asset:///packages/" + a.id + ".png" : "asset:///packages/package.png";
         m_selectedCommunity = row; emit changed(); return;
     }
 }
 void ApplicationUI::installCommunity(const QString &id) {
     if (m_busy || m_communityBusy) return;
-    foreach (RegistryAddon addon, m_communityAddons) if (addon.id == id && addon.state == "installable") {
+    foreach (RegistryAddon addon, m_communityAddons) if (addon.id == id && addon.state == "installable" && !m_communityInstalled.contains(addon.packageId)) {
         try {
             prepareStage();
             m_pendingCommunity = addon;
@@ -271,6 +283,15 @@ void ApplicationUI::installCommunity(const QString &id) {
                 QStringList() << addon.artifactUrl << QString::number(addon.artifactSize));
         } catch (const Failure &f) { fail(f.message); }
         return;
+    }
+}
+void ApplicationUI::uninstallCommunity(const QString &id) {
+    if (m_busy || !m_communityInstalled.contains(id)) return;
+    foreach (RegistryAddon addon, m_communityAddons) if (addon.packageId == id) {
+        m_pendingCommunity = addon; m_communityRemoving = true; m_communityReview = true; m_busy = true; m_progress = 0;
+        m_error.clear();
+        m_updatePlan = "Remove " + addon.name + " from this handset?\n\nThe add-on will be preserved in a root backup. Restart the handset after removal to restore the stock camera behavior.";
+        m_status = "Review add-on removal."; emit changed(); emit reviewReady(); return;
     }
 }
 void ApplicationUI::communityDownloadReceived() {
@@ -441,7 +462,7 @@ void ApplicationUI::startRoot(const QString &mode, const QString &directory, con
 }
 void ApplicationUI::rootOutput() {
     QString output = QString::fromUtf8(m_root.readAllStandardOutput()); m_rootText += output;
-    if (m_rootMode == "--install" || m_rootMode == "--recover" || m_rootMode == "--install-bar" || m_rootMode == "--install-community") m_log += output;
+    if (m_rootMode == "--install" || m_rootMode == "--recover" || m_rootMode == "--install-bar" || m_rootMode == "--install-community" || m_rootMode == "--uninstall-community") m_log += output;
     if (m_log.size() > 65536) m_log = m_log.right(65536); emit changed();
 }
 void ApplicationUI::rootError(QProcess::ProcessError) {
@@ -503,14 +524,16 @@ void ApplicationUI::readPlan() {
 }
 void ApplicationUI::finishReview(bool approved) {
     if (m_communityReview) {
-        m_communityReview = false; m_updatePlan.clear();
+        const bool removing = m_communityRemoving;
+        m_communityReview = false; m_communityRemoving = false; m_updatePlan.clear();
         if (!approved) {
             cleanupDownloads(); m_pendingCommunity = RegistryAddon(); m_busy = false;
-            m_status = "Add-on installation cancelled."; emit changed(); return;
+            m_status = "Add-on change cancelled."; emit changed(); return;
         }
         try {
-            m_status = "Installing " + m_pendingCommunity.name + ". Keep BC Manager open."; emit changed();
-            startRoot("--install-community", m_downloadDirectory,
+            m_status = (removing ? "Removing " : "Installing ") + m_pendingCommunity.name + ". Keep BC Manager open."; emit changed();
+            if (removing) startRoot("--uninstall-community", QString(), QStringList() << m_pendingCommunity.packageId);
+            else startRoot("--install-community", m_downloadDirectory,
                 QStringList() << m_pendingCommunity.packageId << m_pendingCommunity.version << m_pendingCommunity.artifactSha256);
         } catch (const Failure &f) { fail(f.message); }
         return;
@@ -563,11 +586,30 @@ void ApplicationUI::rootFinished(int code, QProcess::ExitStatus state) {
         fail(errorAt < 0 ? "Package request stopped. Check AutoRoot access and the installation log." : m_rootText.mid(errorAt + 10).trimmed()); return;
     }
     try {
+        if (m_rootMode == "--status-community") {
+            m_communityInstalled.clear();
+            foreach (QString line, m_rootText.split('\n')) if (line.startsWith("BCM_COMMUNITY_STATUS ")) {
+                QStringList parts = line.split(' ');
+                require(parts.size() == 3 && safeName(parts[1]) && (parts[2] == "-" || safeName(parts[2])), "Invalid add-on status.");
+                if (parts[2] != "-") m_communityInstalled.insert(parts[1], parts[2]);
+            }
+            updateModel(); return;
+        }
         if (m_rootMode == "--install-community") {
             require(m_rootText.split('\n').contains("BCM_COMMUNITY_OK " + m_pendingCommunity.packageId + " " + m_pendingCommunity.version),
                 "The handset did not confirm the add-on installation.");
-            cleanupDownloads(); m_pendingCommunity = RegistryAddon(); m_busy = false; m_progress = 1;
+            m_communityInstalled.insert(m_pendingCommunity.packageId, m_pendingCommunity.version);
+            if (m_selectedCommunity.value("id").toString() == m_pendingCommunity.id) m_selectedCommunity["installed"] = true;
+            cleanupDownloads(); m_pendingCommunity = RegistryAddon(); m_busy = false; m_progress = 1; updateModel();
             m_status = "Add-on installed."; emit changed(); return;
+        }
+        if (m_rootMode == "--uninstall-community") {
+            require(m_rootText.split('\n').contains("BCM_COMMUNITY_REMOVED " + m_pendingCommunity.packageId),
+                "The handset did not confirm add-on removal.");
+            m_communityInstalled.remove(m_pendingCommunity.packageId);
+            if (m_selectedCommunity.value("id").toString() == m_pendingCommunity.id) m_selectedCommunity["installed"] = false;
+            m_pendingCommunity = RegistryAddon(); m_busy = false; updateModel();
+            m_status = "Add-on removed. Restart the handset to restore stock camera behavior."; emit changed(); return;
         }
         if (m_rootMode == "--status") { readInventory(); return; }
         if (m_rootMode == "--plan-bridge") {

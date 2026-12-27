@@ -31,6 +31,7 @@ class ApplicationUI : public QObject {
     Q_PROPERTY(bool communityBusy READ communityBusy NOTIFY changed)
     Q_PROPERTY(QVariantMap selectedCommunity READ selectedCommunity NOTIFY changed)
     Q_PROPERTY(bool communityReview READ communityReview NOTIFY changed)
+    Q_PROPERTY(bool communityRemoving READ communityRemoving NOTIFY changed)
 public:
     explicit ApplicationUI(QObject *parent = 0);
     QString status() const { return m_status; }
@@ -56,6 +57,7 @@ public:
     bool communityBusy() const { return m_communityBusy; }
     QVariantMap selectedCommunity() const { return m_selectedCommunity; }
     bool communityReview() const { return m_communityReview; }
+    bool communityRemoving() const { return m_communityRemoving; }
     float progress() const { return m_progress; }
     Q_INVOKABLE void check();
     Q_INVOKABLE void install();
@@ -70,6 +72,7 @@ public:
     Q_INVOKABLE void refreshCommunity();
     Q_INVOKABLE void selectCommunity(const QString &id);
     Q_INVOKABLE void installCommunity(const QString &id);
+    Q_INVOKABLE void uninstallCommunity(const QString &id);
 signals:
     void changed();
     void reviewReady();
@@ -117,10 +120,12 @@ private:
     QTimer m_communityTimeout;
     QByteArray m_communityBody;
     QList<bcm::RegistryAddon> m_communityAddons;
+    QMap<QString, QString> m_communityInstalled;
     QVariantMap m_selectedCommunity;
     QString m_communityStatus;
     bool m_communityBusy;
     bool m_communityReview;
+    bool m_communityRemoving;
     QMap<QString, QVariantMap> m_inventory;
     bcm::Catalog m_catalog;
     QList<bcm::Package> m_downloadPackages;

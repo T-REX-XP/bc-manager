@@ -1,8 +1,9 @@
 # BC Manager backlog
 
-BC Manager delivers signed AutoRoot ZIPs over HTTPS and uses the existing
-AutoRoot installer. BB10 application BARs retain their native format and
-signatures. Keep offline firmware images on the existing build and recovery
+BC Manager delivers registry ZIPs with pinned SHA-256 digests over HTTPS and
+uses the existing AutoRoot installer. The legacy catalog has a separate signed
+release path. BB10 application BARs retain their native format and signatures.
+Keep offline firmware images on the existing build and recovery
 path. [Package layout](PACKAGE_LAYOUT.md) · [Current manager](BCM_MANAGER.md)
 
 ## Package lifecycle

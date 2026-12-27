@@ -82,7 +82,7 @@ NavigationPane {
                                 title: ListItemData.title
                                 imageSource: ListItemData.icon || "asset:///packages/package.png"
                                 description: {
-                                    if (ListItemData.community) return ListItemData.version + (ListItemData.state === "installable" ? " · Ready to install" : " · Source available");
+                                    if (ListItemData.community) return ListItemData.installed ? "Installed " + ListItemData.installedVersion : ListItemData.version + (ListItemData.state === "installable" ? " · Ready to install" : " · Source available");
                                     if (!ListItemData.state) return "Checking…";
                                     if (ListItemData.state === "unavailable") return ListItemData.installedVersion;
                                     if (ListItemData.state === "installed") return ListItemData.version;
@@ -91,7 +91,7 @@ NavigationPane {
                                     return installed + " → " + ListItemData.version;
                                 }
                                 status: {
-                                    if (ListItemData.community) return ListItemData.state === "installable" ? "Install" : "View source";
+                                    if (ListItemData.community) return ListItemData.installed ? "Installed" : ListItemData.state === "installable" ? "Install" : "View source";
                                     if (ListItemData.state === "installed") return "Installed";
                                     if (ListItemData.blockedAddon) return "Setup required";
                                     if (ListItemData.canInstall) return ListItemData.state === "absent" ? "Install" : "Update";
@@ -179,13 +179,13 @@ NavigationPane {
             onClosed: manager.finishReview(false)
             Page {
                 titleBar: TitleBar {
-                    title: manager.communityReview ? "Review add-on" : manager.applicationReview ? "Review application" : "Review update plan"
+                    title: manager.communityReview ? (manager.communityRemoving ? "Remove add-on" : "Review add-on") : manager.applicationReview ? "Review application" : "Review update plan"
                     dismissAction: ActionItem {
                         title: "Cancel"
                         onTriggered: reviewSheet.close()
                     }
                     acceptAction: ActionItem {
-                        title: manager.communityReview || manager.applicationReview ? "Install" : "Apply"
+                        title: manager.communityRemoving ? "Remove" : manager.communityReview || manager.applicationReview ? "Install" : "Apply"
                         enabled: manager.updatePlan.length > 0
                         onTriggered: {
                             manager.finishReview(true)

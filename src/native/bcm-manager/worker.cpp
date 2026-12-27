@@ -402,9 +402,42 @@ static void installCommunity(const QString &input, const QString &id, const QStr
     require(QRegExp("(^|[\\r\\n])[^\\r\\n]*(Error:|Warning:)", Qt::CaseInsensitive).indexIn(log) == -1,
         "The native installer reported an error. Inspect " + transaction + "/install.log.");
     require(QFileInfo(addon + "/MANIFEST").isFile() &&
-        readFile(addon + "/MANIFEST", 65536).contains("Package-Version: " + version.toUtf8()),
+        readFile(addon + "/MANIFEST", 65536).split('\n').contains("Package-Version: " + version.toUtf8()),
         "Installed add-on version could not be verified. Inspect " + transaction + ".");
     report("BCM_COMMUNITY_OK " + id + " " + version);
+    close(lock);
+}
+static void communityStatus(const QStringList &ids) {
+    foreach (QString id, ids) {
+        require(safeName(id), "Invalid community add-on ID.");
+        const QString path = "/var/addons/" + id + "/MANIFEST";
+        QString version = "-";
+        if (QFileInfo(path).isFile()) {
+            regularParents(path);
+            foreach (QByteArray line, readFile(path, 65536).split('\n')) if (line.startsWith("Package-Version: ")) {
+                version = QString::fromUtf8(line.mid(17)).trimmed();
+            }
+            if (!safeName(version)) version = "unknown";
+        }
+        report("BCM_COMMUNITY_STATUS " + id + " " + version);
+    }
+}
+static void uninstallCommunity(const QString &id) {
+    require(safeName(id), "Invalid community add-on ID.");
+    umask(0077); privateDirectory(State);
+    int lock = lockUpdates();
+    require(!QFileInfo(State + "/pending").exists() && !QFileInfo(State + "/bridge-pending").exists(),
+        "Recover the interrupted update before removing an add-on.");
+    const QString addon = "/var/addons/" + id;
+    regularParents(addon + "/MANIFEST");
+    require(QFileInfo(addon + "/MANIFEST").isFile(), "The add-on is not installed.");
+    const QByteArray manifest = readFile(addon + "/MANIFEST", 65536);
+    require(manifest.split('\n').contains("Package-Id: " + id.toUtf8()), "Installed add-on identity mismatch.");
+    const QString backup = State + "/removed-" + id + "-" + QString::number(QDateTime::currentDateTimeUtc().toTime_t());
+    require(!QFileInfo(backup).exists(), "Removal backup already exists. Retry in a moment.");
+    require(QFile::rename(addon, backup), "Could not preserve the add-on for removal. Use PC recovery.");
+    report("BCM_COMMUNITY_REMOVED " + id);
+    report("Restart the handset to restore the stock service behavior. Backup: " + backup);
     close(lock);
 }
 
@@ -843,6 +876,12 @@ int main(int argc, char **argv) {
         if (args.size() == 6 && args[1] == "--install-community") {
             installCommunity(QFileInfo(args[2]).absoluteFilePath(), args[3], args[4], args[5].toLatin1());
             return 0;
+        }
+        if (args.size() >= 3 && args[1] == "--status-community") {
+            communityStatus(args.mid(2)); return 0;
+        }
+        if (args.size() == 3 && args[1] == "--uninstall-community") {
+            uninstallCommunity(args[2]); return 0;
         }
         require(args.size() >= 3 && (args[1] == "--install" || args[1] == "--plan" || args[1] == "--status"),
             "BCM worker requires a status, review, install or recovery request.");
