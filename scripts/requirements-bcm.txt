@@ -1,0 +1,2 @@
+# Compose rendering; all other BCM host tools use Python's standard library.
+PyYAML==6.0.3

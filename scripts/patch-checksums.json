@@ -1,0 +1,115 @@
+{
+  "2026f1b1f0cec62a874cb1ef14d5cfa35a1f594ff90e31644e2098392a773ed7": {
+    "extra_links": [
+      "ln:eagent-msm8x60:/base/usr/sbin/eagent"
+    ],
+    "outputs": {
+      "eagent-msm8x60": {
+        "cksum": 3046318482,
+        "sha256": "214dd01acb8dffad2701910f1c2e20de973d30a560f99bc6fb009f98cfd9d227",
+        "size": 67644
+      }
+    },
+    "package": "bbid",
+    "stage": "init"
+  },
+  "3c510f218c8828c044e6abba004be7e5461ce5aff84d538b27002529c3dc89d9": {
+    "outputs": {
+      "libnbbase.so": {
+        "cksum": 794276178,
+        "sha256": "5cf80ce87174649a83ffda1cdef38969b2d33c9eb4932704ba6be0e8796b22ef",
+        "size": 730752
+      }
+    },
+    "package": "maps",
+    "stage": "data"
+  },
+  "4b8cf79be8e5dc610b1e8461b53323642c4a03e6ed5e8c993646b78b6f4aa8d6": {
+    "outputs": {
+      "LocationDropDown.qml": {
+        "cksum": 2035340438,
+        "sha256": "586727a09fa5427c5f3db8331510548961f962244084c29ab1a5b97e27b31e5b",
+        "size": 6892
+      },
+      "WeatherProviderLink.qml": {
+        "cksum": 1135583288,
+        "sha256": "1f50762e04f8c28cb42295ec99973a9fb95097143e33db048df0dfb9ebc6fe22",
+        "size": 2644
+      }
+    },
+    "package": "weather",
+    "stage": "data"
+  },
+  "6d0ace4b815678080252fbdcf9ec0ad718df32f56a081d26e49c0af1847f5cd7": {
+    "outputs": {
+      "AppWorldDownloader": {
+        "cksum": 154323840,
+        "sha256": "85758fe8c5df42b1522077cdff978744fdc0d9851f885338c474ee17288984f5",
+        "size": 499508
+      },
+      "libAppWorldStoreFront.so.1.0.0": {
+        "cksum": 1484488387,
+        "sha256": "89f3d393d2eac124f0b1ecaf47ad33313911f1e6cbd097fc5c2ba45ac6f4e8a5",
+        "size": 2094676
+      }
+    },
+    "package": "appworld",
+    "stage": "data"
+  },
+  "9112cc2435ebc4bd48e2072816d288b1a44c6f7a80af29c7dd3a598318146d7e": {
+    "outputs": {
+      "rimlocp": {
+        "cksum": 4209565007,
+        "sha256": "e91ad1509d052a914ca89c0dc2a556f6a43f749b0293ad9ee8f063d38df9da95",
+        "size": 298672
+      }
+    },
+    "package": "geolocation",
+    "stage": "data"
+  },
+  "d0d4ae13401c64d10e9cf258fbe8aff934a937768a7d6fd2f826dc7f3b4f1323": {
+    "outputs": {
+      "EBMService": {
+        "cksum": 2482494004,
+        "sha256": "12589a11c36de1c84e1c76b6c646c4684f829dcb2fb567895e9caefcd06ae38a",
+        "size": 2931668
+      },
+      "libbbm.so.1.0.0": {
+        "cksum": 3447738304,
+        "sha256": "990b8adf7ee53bb652adc0ebb2458c0e51780332f4a2dd189987f69b7395df07",
+        "size": 16624260
+      }
+    },
+    "package": "bbm",
+    "runtime_groups": {
+      "runtime/bbm-adapter": "/apps/sys.bbm.gYABgLOJBR2Vz7FzS.kdgJchuag",
+      "runtime/config.json": "/apps/sys.bbm.gYABgLOJBR2Vz7FzS.kdgJchuag"
+    },
+    "stage": "data"
+  },
+  "ddc1762925ffab3d19d571e0f4eb82aaae5994f1a9511e1c60ccc4d52a802138": {
+    "outputs": {
+      "navigator": {
+        "cksum": 2598946106,
+        "sha256": "d358f46ee97b09653033de1f5818e160c50737605daf7b8d191b2b3e27e98ff8",
+        "size": 2745804
+      }
+    },
+    "package": "volte",
+    "stage": "data"
+  },
+  "e0419eeec0a5f4c926a2990ca821a65214326c56f8014a8b7cbd707f67554f82": {
+    "extra_links": [
+      "ln:eagent-msm8x60:/base/usr/sbin/eagent"
+    ],
+    "outputs": {
+      "eagent-msm8x60": {
+        "cksum": 3228575349,
+        "sha256": "49ff1e091be625f832fd9b63185599aa97094ece58396f3df8de1757f6d91243",
+        "size": 67644
+      }
+    },
+    "package": "bbid",
+    "stage": "init"
+  }
+}

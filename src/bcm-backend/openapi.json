@@ -1,0 +1,693 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BC Manager API",
+    "version": "1.1.0",
+    "description": "Public signed updates, authenticated developer publication and private update analytics. PIN and app headers are client claims for analytics; they do not authenticate publishers."
+  },
+  "servers": [
+    {
+      "url": "https://bcm.blackcurrant.cloud"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Service readiness",
+        "responses": {
+          "200": {
+            "description": "Ready"
+          }
+        }
+      }
+    },
+    "/api/v1/catalog": {
+      "get": {
+        "summary": "Exact RSA-SHA256 signed catalog",
+        "responses": {
+          "200": {
+            "description": "Signed envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/packages": {
+      "get": {
+        "summary": "Latest package list including versions and icons",
+        "responses": {
+          "200": {
+            "description": "Latest matched package set"
+          },
+          "503": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/packages/{filename}": {
+      "get": {
+        "summary": "Immutable public package ZIP",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checksum-addressed ZIP"
+          },
+          "206": {
+            "description": "Requested byte range"
+          },
+          "404": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "Immutable package metadata",
+        "responses": {
+          "200": {
+            "description": "Length, hash/ETag and range support"
+          },
+          "404": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/releases": {
+      "post": {
+        "summary": "Publish multiple versioned packages atomically",
+        "security": [
+          {
+            "PublisherBearer": []
+          }
+        ],
+        "description": "Bearer authentication is required before the body is parsed. Multipart catalog is first, then one ZIP field for each package, in signed install order. The signed catalog describes the complete matched set. ZIP versions are immutable across retained history; changed ZIPs require higher numeric versions and native IDs stay stable. A strictly increasing release sequence prevents rollback. Exact retries return 200. All archive hashes are checked before the current catalog is replaced.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "catalog"
+                ],
+                "properties": {
+                  "catalog": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "catalog.json signed with the retained offline RSA publisher key."
+                  }
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "All packages committed and catalog activated"
+          },
+          "200": {
+            "description": "Already published"
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry": {
+      "post": {
+        "summary": "Report a fresh verified handset inventory",
+        "parameters": [
+          {
+            "name": "X-Device-PIN",
+            "in": "header",
+            "required": false,
+            "description": "Eight uppercase hexadecimal digits from the BB10 hardware API, without 0x. Omitted when OS identification permission is unavailable.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-App-ID",
+            "in": "header",
+            "required": true,
+            "description": "Actual installed reverse-DNS package/application identity.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-App-Name",
+            "in": "header",
+            "required": true,
+            "description": "Runtime package title, BC Manager.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-App-Version",
+            "in": "header",
+            "required": true,
+            "description": "Runtime application version including the native build number.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Device-Model",
+            "in": "header",
+            "required": false,
+            "description": "BB10 model when OS permission permits it.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Service-ID",
+            "in": "header",
+            "required": false,
+            "description": "Calling component identifier; BC Manager uses bcm.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-Package-Versions",
+            "in": "header",
+            "required": false,
+            "description": "Verified package inventory: bbid=2026.10.31.2,bbm=unknown,maps=absent. At most 32 entries, 6144 bytes; never substitute offered versions for unknown installed bytes.",
+            "schema": {
+              "type": "string",
+              "maxLength": 6144
+            }
+          },
+          {
+            "name": "X-Package-Inventory-At",
+            "in": "header",
+            "required": false,
+            "description": "UTC Unix seconds of the read-only native inventory observation.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "description": "Empty request body. The app sends this after its native inventory finishes. The same headers accompany catalog and package requests. Missing device-identification permission leaves PIN absent and does not prevent updates.",
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/requests": {
+      "get": {
+        "summary": "Export private daily request analytics",
+        "security": [
+          {
+            "PublisherBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "UTC YYYY-MM-DD; defaults to today."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Persistent JSON lines, one record per metadata-bearing request. Includes request ID, server-owned service/version, route/status/bytes/duration and client app/device/inventory claims.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "summary": "This API contract",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 document"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "PublisherBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A private 32\u2013128 character URL-safe developer token. Sent only by publisher/admin tools; never embedded in the handset app."
+      }
+    },
+    "schemas": {
+      "Package": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "id",
+          "title",
+          "author",
+          "version",
+          "url",
+          "sha256",
+          "size",
+          "verify",
+          "icon_png"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "description": "Stable native AutoRoot package identity."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^v?[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}(\\.[0-9]{1,9})?$",
+            "description": "MAJOR.MINOR.PATCH.BUILD (for example 2026.10.31.2); optional v prefix. Compare all four components numerically. Legacy three-part versions mean build 0 and may only be retained unchanged. Every new or changed version requires four components; changed ZIPs require a strictly higher version."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://bcm\\.futurein\\.cloud/packages/[A-Za-z0-9._-]+-[0-9a-f]{16}\\.zip$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 134217728
+          },
+          "verify": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "Signed read-only native verification proof, generated by release preparation."
+          },
+          "requires": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "uniqueItems": true
+          },
+          "requires_versions": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^v?[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}(\\.[0-9]{1,9})?$"
+            },
+            "description": "Signed inclusive minimum version for every name in requires. When present, its keys must exactly match requires, and each earlier catalog package must meet the minimum. Compare numeric components; legacy three-part versions have build 0. Omitted only in legacy catalogs, which retain name-only requirements. Required packages and their transitive dependencies are installed in catalog order."
+          },
+          "required_addons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "uniqueItems": true
+          },
+          "required_sources": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 32,
+            "propertyNames": {
+              "maxLength": 512,
+              "pattern": "^/(?:base/(?:bin|usr/(?:bin|lib|sbin|hmi))|usr/lib|apps/sys\\.[A-Za-z0-9_.+-]+/native)(?:/[A-Za-z0-9_.+-]+)+$",
+              "not": {
+                "pattern": "/\\.{1,2}(?:/|$)|\\.(?:[kK][eE][yY]|[pP]12|[pP][fF][xX])$"
+              }
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "Signed OEM source file digests used to check compatibility before applying a package. Allowed only in catalog payload schema 2."
+          },
+          "icon_png": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "contentMediaType": "image/png",
+            "maxLength": 43692,
+            "description": "Required for new publications: PNG at most 32 KiB and 256 by 256 pixels. Embedded in the signed catalog; no separate unauthenticated icon download."
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 192,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]+$",
+            "description": "Package creator credit, required on every new publication. At most 192 UTF-8 bytes; single line with no surrounding whitespace or control characters. Signed and persisted per package; legacy stored catalogs may omit it.",
+            "example": "admin"
+          }
+        }
+      },
+      "Catalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "version",
+          "sequence",
+          "issued",
+          "expires",
+          "notes",
+          "packages"
+        ],
+        "properties": {
+          "schema": {
+            "enum": [1, 2],
+            "description": "Schema 1 has no source constraints. Schema 2 requires at least one package with required_sources. Both use envelope schema 1."
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "issued": {
+            "type": "integer",
+            "description": "UTC Unix seconds."
+          },
+          "expires": {
+            "type": "integer",
+            "description": "UTC Unix seconds, after issued and at most 366 days later."
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 32768
+          },
+          "packages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/Package"
+            },
+            "description": "The complete matched package set in dependency/install order. Retain unchanged packages with their existing versions."
+          }
+        },
+        "if": {
+          "properties": {
+            "schema": { "const": 2 }
+          }
+        },
+        "then": {
+          "properties": {
+            "packages": {
+              "contains": { "required": ["required_sources"] }
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "packages": {
+              "items": { "not": { "required": ["required_sources"] } }
+            }
+          }
+        }
+      },
+      "Envelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema",
+          "payload",
+          "signature"
+        ],
+        "properties": {
+          "schema": {
+            "const": 1
+          },
+          "payload": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "Exact UTF-8 catalog JSON bytes, at most 512 KiB."
+          },
+          "signature": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "RSA PKCS#1 v1.5 SHA-256 over the exact decoded payload bytes."
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-30T23:58:47.927841+00:00",
+  "title": "Design System: BC Manager — BlackCurrant Manager",
+  "extensions": {
+    "nativePlatform": {
+      "name": "BlackBerry 10 Cascades",
+      "themeSource": "Cascades device default; ApplicationUI applies a persisted light/dark override through ThemeSupport::setVisualStyle before creating controls.",
+      "typographySource": "SystemDefaults.TextStyles",
+      "splashSource": "artwork/splash.svg; six exact phone-size PNGs declared in BAR splashScreens; assets/StartupPage.qml continues the original mark for 750–1500 ms while initialization runs independently, once per launch",
+      "activeFrameSource": "assets/ActiveFrame.qml; native SceneCover bound to verified inventory and existing operation state",
+      "phoneScope": "BB10 10.3.1 or newer; square, tall and landscape windows; tablet and PlayBook port deferred in docs/BCM_BACKLOG.md.",
+      "phoneLayout": "Vertical ScrollViews fill available width; long version columns wrap with equal space; log fills remaining height; native ui.du spacing and rotation retained.",
+      "activeFrameBehavior": "Theme-aware 8du mark with native BodyText/SmallText, update count, unchecked/setup/attention states, or existing operation/progress. Thumbnail transition notifies bindings; no catalog polling or new background work.",
+      "splashAssetAcceptance": "Six exact-size exported PNGs visually inspected on the host; provenance scan reported zero missing. Asset checks do not establish native viewport acceptance.",
+      "controls": [
+        "Page",
+        "TitleBar",
+        "ListView",
+        "StandardListItem",
+        "ArrayDataModel",
+        "Label",
+        "Button",
+        "ProgressIndicator",
+        "TextArea",
+        "NavigationPane",
+        "Header",
+        "DropDown",
+        "SettingsActionItem",
+        "SceneCover"
+      ],
+      "codeSource": "assets/main.qml",
+      "visualAcceptance": "RECAPTURE: native 720×720 list captured in both themes with saved Dark relaunch verified only in build 1.1.0.10. Those captures do not validate build 1.1.0.15. Fresh native startup, active-frame and revised phone-layout captures are absent; no current-build handset or all-phone acceptance is claimed."
+    }
+  },
+  "narrative": {
+    "northStar": "A native BB10 package manager with verified installed versions and individual update actions.",
+    "overview": "The user requested a deployed Compose backend, a compiled-in HTTPS address, and a native package list with per-package versions and updates.",
+    "dos": [
+      "Keep release notes plain text.",
+      "Use native control states and system typography.",
+      "Wrap long text and scroll on square and tall screens.",
+      "Show failures and their recovery action."
+    ],
+    "donts": [
+      "Do not replace native controls with a web interface.",
+      "Do not claim a successful install before signed file and mapping verification.",
+      "Do not treat a compiled QML asset as visual handset acceptance."
+    ]
+  }
+}

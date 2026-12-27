@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-27",
+  "addons": [
+    {
+      "id": "camera-log",
+      "name": "Camera debug log off",
+      "summary": "Reduces camera service CPU use by disabling Qualcomm's encrypted debug RAM log.",
+      "author": "zsavajji",
+      "maintainer": "T-REX-XP",
+      "source": "https://github.com/T-REX-XP/camlog-patch",
+      "upstream": "https://github.com/zsavajji/camlog-patch",
+      "support": "https://github.com/T-REX-XP/camlog-patch/issues",
+      "packageId": "camera-log",
+      "version": "0.1",
+      "platform": "BlackBerry 10",
+      "firmware": ["10.3.3"],
+      "devices": ["Classic (MSM8960)", "Passport (MSM8974)"],
+      "requires": ["AutoRoot root installer"],
+      "license": "Unspecified",
+      "risk": "Writes the camera service process memory as root; unknown library bytes are refused.",
+      "state": "source-only",
+      "artifact": null
+    }
+  ]
+}

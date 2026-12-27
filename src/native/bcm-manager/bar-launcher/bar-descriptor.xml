@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qnx xmlns="http://www.qnx.com/schemas/application/1.0">
+    <id>cloud.blackcurrant.bcm.private.neobridge</id>
+    <name>Private Neo-bridge</name>
+    <versionNumber>1.0.0</versionNumber>
+    <buildId>1</buildId>
+    <platformVersion>10.3.1</platformVersion>
+    <platformArchitecture>armle-v7</platformArchitecture>
+    <description>Encrypted Neo-bridge carrier for BC Manager</description>
+    <author>BlackCurrant</author>
+    <icon><image>assets/icon.png</image></icon>
+    <asset path="patch-bundle" entry="true" type="Qnx/Elf">patch-bundle</asset>
+    <asset path="assets">assets</asset>
+    <permission system="true">run_native</permission>
+    <env var="LD_LIBRARY_PATH" value="/usr/lib/qt4/lib"/>
+</qnx>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qnx xmlns="http://www.qnx.com/schemas/application/1.0">
+    <id>bcman.blackcurrant.cloud</id>
+    <name>BC Manager</name>
+    <versionNumber>1.1.0</versionNumber>
+    <buildId>102</buildId>
+    <platformVersion>10.3.1</platformVersion>
+    <description>BlackCurrant Manager — install and update add-on packages on BlackBerry 10.</description>
+    <author>BlackCurrant</author>
+    <icon><image>assets/icons/bcm.png</image></icon>
+    <splashScreens>
+        <image>assets/splash/splash-720x720.png</image>
+        <image>assets/splash/splash-1440x1440.png</image>
+        <image>assets/splash/splash-720x1280.png</image>
+        <image>assets/splash/splash-768x1280.png</image>
+        <image>assets/splash/splash-1280x720.png</image>
+        <image>assets/splash/splash-1280x768.png</image>
+    </splashScreens>
+    <initialWindow><autoOrients>true</autoOrients><systemChrome>none</systemChrome></initialWindow>
+    <platformArchitecture>armle-v7</platformArchitecture>
+    <asset path="bcm-manager" entry="true" type="Qnx/Elf">bcm-manager</asset>
+    <asset path="bcm-worker" type="Qnx/Elf">bcm-worker</asset>
+    <asset path="bcm-fetch" type="Qnx/Elf">bcm-fetch</asset>
+    <asset path="assets">assets</asset>
+    <asset path="config">config</asset>
+    <permission system="true">run_native</permission>
+    <permission>access_internet</permission>
+    <permission>access_shared</permission>
+    <permission>run_when_backgrounded</permission>
+    <permission>read_device_identifying_information</permission>
+    <permission>access_device_model_name</permission>
+    <env var="LD_LIBRARY_PATH" value="app/native/lib:/usr/lib/qt4/lib"/>
+</qnx>

@@ -1,0 +1,9 @@
+dist/
+site/registry.json
+__pycache__/
+*.pyc
+.env
+*.pem
+*.key
+!assets/isrgrootx1.pem
+!src/native/bcm-manager/fetch/*.pem
