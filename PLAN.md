@@ -9,6 +9,7 @@
 
 ## Backlog
 
+- [x] Add hosted host checks, BAR release pipeline and CamLog source release pipeline with pinned toolchains and cached Docker images.
 - [x] Extract source and build/deploy tools with a standalone build path.
 - [ ] Preserve and run host tests for catalog, worker and backend.
 - [x] Define and validate versioned registry JSON, including source, author, package ID, device/firmware, license, risk and artifact state.

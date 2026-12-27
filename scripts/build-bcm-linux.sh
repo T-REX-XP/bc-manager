@@ -28,17 +28,22 @@ Path(target).write_text(text, encoding='utf-8')
 PY
 
 go_image='ghcr.io/xiazy/go-qnx:1.27.2@sha256:1915ce0568acda8de04c82be016a47fa267858aef4b7c7b77402363770c04669'
+go_runtime_image=${BCM_GO_IMAGE:-$go_image}
+go_cache=${BCM_GO_CACHE:-$stage/go-cache}
+mkdir -p "$go_cache"
 docker run --rm --network none --entrypoint /bin/sh \
   --mount "type=bind,source=$root/src/native/bcm-manager/fetch,target=/source,readonly" \
   --mount "type=bind,source=$stage,target=/output" \
-  --workdir /source "$go_image" -c \
+  --mount "type=bind,source=$go_cache,target=/go-cache" \
+  --env GOCACHE=/go-cache --workdir /source "$go_runtime_image" -c \
   "set -eu; CGO_ENABLED=1 go test -count=1 ./...; go vet ./...; GOOS=qnx GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w -buildid=' -o /output/bcm-fetch ."
 
 ndk_image='yamsergey/bb10-ndk@sha256:ab2f7a53011ec7792c8a7bb6ec63dcfd3d124d7fe55463cc25069b2f7e37a273'
+ndk_runtime_image=${BCM_NDK_IMAGE:-$ndk_image}
 docker run --rm --network none --entrypoint /bin/bash \
   --mount "type=bind,source=$root,target=/source,readonly" \
   --mount "type=bind,source=$stage,target=/output" \
-  --workdir /output "$ndk_image" -c '
+  --workdir /output "$ndk_runtime_image" -c '
     source /root/bbndk/bbndk-env_10_3_1_995.sh >/dev/null
     set -euo pipefail
     sdk=$QNX_TARGET

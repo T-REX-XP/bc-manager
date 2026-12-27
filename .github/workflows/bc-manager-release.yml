@@ -33,11 +33,46 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Restore pinned Docker toolchains
+        id: image-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/bcm-toolchain-cache/images.tar.zst
+          key: bcm-docker-linux-amd64-ab2f7a53-1915ce05-v1
+      - name: Load or prepare Docker toolchains
+        id: toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bcm-toolchain-cache"
+          if [[ '${{ steps.image-cache.outputs.cache-hit }}' == 'true' ]]; then
+            bash scripts/cache-docker-images.sh load "$RUNNER_TEMP/bcm-toolchain-cache/images.tar.zst"
+          else
+            bash scripts/cache-docker-images.sh prepare "$RUNNER_TEMP/bcm-toolchain-cache/images.tar.zst"
+          fi
+          if [[ -s "$RUNNER_TEMP/bcm-toolchain-cache/images.tar.zst" ]]; then echo 'save=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Save pinned Docker toolchains
+        if: steps.toolchains.outputs.save == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/bcm-toolchain-cache/images.tar.zst
+          key: bcm-docker-linux-amd64-ab2f7a53-1915ce05-v1
+      - name: Release compressed cache staging space
+        if: steps.toolchains.outputs.save == 'true'
+        run: rm -f "$RUNNER_TEMP/bcm-toolchain-cache/images.tar.zst"
+      - name: Restore QNX Go compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bcm-go-cache
+          key: bcm-go-qnx-1915ce05-${{ hashFiles('src/native/bcm-manager/fetch/go.mod') }}-v1
       - name: Build and verify install set
         id: build
         env:
           BCM_BUILD_NUMBER: ${{ inputs.build_number }}
           BCM_RELEASE_PUBLIC_KEY: ${{ vars.BCM_RELEASE_PUBLIC_KEY }}
+          BCM_NDK_IMAGE: bcm-ndk-cache:ab2f7a53
+          BCM_GO_IMAGE: bcm-go-cache:1915ce05
+          BCM_GO_CACHE: ${{ runner.temp }}/bcm-go-cache
         shell: bash
         run: |
           set -euo pipefail

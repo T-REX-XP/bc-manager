@@ -44,6 +44,9 @@ Docker images. Set the repository variable
 the workflow on `main` with a new build number, or push a
 `bc-manager-vMAJOR.MINOR.PATCH.BUILD` tag matching `bar-descriptor.xml`.
 Published assets include the BAR, bootstrap ZIP, build receipt and SHA256SUMS.
+The release job restores compressed caches of the immutable Docker images and
+the QNX Go compiler output. It skips saving an image cache when runner disk
+space is low; the build still pulls the pinned images.
 
 The CamLog fork has its own pipeline that builds and verifies a versioned ARM
 ZIP and publishes it from a `vMAJOR.MINOR.PATCH.BUILD` tag. That source release
