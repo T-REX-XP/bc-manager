@@ -93,6 +93,8 @@ $libraries = @('-lQtCore', '-lcrypto', '-larchive', '-lsocket', '-lz', '-lbz2', 
 & $qcc @flags (Join-Path $source 'worker.cpp') (Join-Path $source 'qnx-compat.cpp') $catalog $cjson @libraries -o (Join-Path $staging 'bcm-worker.exe')
 if ($LASTEXITCODE -ne 0) { throw 'Root worker compilation failed.' }
 Move-Item -LiteralPath (Join-Path $staging 'bcm-worker.exe') -Destination (Join-Path $staging 'bcm-worker')
+& python -B (Join-Path $PSScriptRoot 'make-bcm-self-bootstrap.py') --stage $staging
+if ($LASTEXITCODE -ne 0) { throw 'Embedded worker setup packaging failed.' }
 & $qcc @flags (Join-Path $source 'main.cpp') (Join-Path $source 'applicationui.cpp') (Join-Path $source 'startupgate.cpp') (Join-Path $source 'qnx-compat.cpp') $generated $startupGenerated $catalog $cjson @libraries -lQtNetwork -lQtDeclarative -lbbcascades -lbb -lbbdevice -o (Join-Path $staging 'bcm-manager.exe')
 if ($LASTEXITCODE -ne 0) { throw 'Cascades application compilation failed.' }
 Move-Item -LiteralPath (Join-Path $staging 'bcm-manager.exe') -Destination (Join-Path $staging 'bcm-manager')

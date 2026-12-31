@@ -14,6 +14,18 @@
 using namespace bcm;
 static const char CatalogURL[] = "https://bcm.blackcurrant.cloud/api/v1/catalog";
 static const char RegistryURL[] = "https://t-rex-xp.github.io/bc-manager/registry.json";
+static bool matchingRootWorker() {
+    const QString app = QCoreApplication::applicationDirPath();
+    const QString root = "/var/addons/bcm-manager/init";
+    const QStringList names = QStringList() << "bcm-worker" << "config/package-verify.sh" << "config/release-key.pem";
+    foreach (QString name, names) {
+        const QString installed = root + "/" + name, bundled = app + "/" + name;
+        if (!QFileInfo(installed).isFile() || !QFileInfo(bundled).isFile() ||
+            fileHash(installed) != fileHash(bundled)) return false;
+    }
+    return QFileInfo(root + "/bcm-worker").isExecutable() &&
+        QFileInfo(root + "/config/package-verify.sh").isExecutable();
+}
 static void recordRegistryStatus(const QString &status) {
     QFile file(QDir::homePath() + "/bcm-registry-status.txt");
     if (file.open(QIODevice::WriteOnly)) file.write(status.toUtf8());
@@ -482,24 +494,41 @@ void ApplicationUI::nextPackage() {
 }
 void ApplicationUI::startRoot(const QString &mode, const QString &directory, const QStringList &arguments) {
     QString worker = "/var/addons/bcm-manager/init/bcm-worker";
-    require(QFileInfo(worker).isExecutable() && fileHash(worker) == fileHash(QCoreApplication::applicationDirPath() + "/bcm-worker"),
-        "Install the matching BC Manager bootstrap with the local AutoRoot installer, then tap Refresh.");
+    QString bundledWorker = QCoreApplication::applicationDirPath() + "/bcm-worker";
+    require(QFileInfo(bundledWorker).isExecutable(), "BC Manager's bundled worker is missing. Reinstall the BAR.");
     // v4's UID-only helper retains the app's group. Some firmware refuses the
     // setuid+setgid __root helper even while u_root is enabled and executable.
     QString helper = QFileInfo("/base/bin/u_root").isExecutable() ? "/base/bin/u_root" : "/base/bin/__root";
     require(QFileInfo(helper).isExecutable(), "AutoRoot v4 is required to inspect and update installed packages.");
-    m_rootMode = mode; m_rootText.clear(); m_root.start(helper, QStringList());
-    require(m_root.waitForStarted(10000), "Cannot start the AutoRoot helper: " + m_root.errorString());
+    if (!matchingRootWorker()) {
+        const QString package = QCoreApplication::applicationDirPath() + "/self-bootstrap.zip";
+        require(QFileInfo(package).isFile(), "BC Manager's bundled setup is missing. Reinstall the BAR.");
+        m_afterBootstrapMode = mode; m_afterBootstrapDirectory = directory; m_afterBootstrapArguments = arguments;
+        m_rootMode = "--bootstrap"; m_rootText.clear();
+        m_status = "Setting up the BC Manager worker..."; emit changed();
+        const QString command = "set -e\nset -- $(cksum /var/rootdata/installer)\n"
+            "test \"$1:$2\" = 179555522:35156 || { echo BCM_ERROR Unsupported AutoRoot installer; exit 1; }\n"
+            "test ! -e /var/rootdata/bcm-manager/pending || { echo BCM_ERROR Finish the interrupted update first; exit 1; }\n"
+            "/var/rootdata/installer " + quote(package);
+        startRootCommand(helper, command);
+        return;
+    }
+    m_rootMode = mode; m_rootText.clear();
     // The setuid helper clears inherited LD_LIBRARY_PATH. Use only system Qt.
     QString command = "LD_LIBRARY_PATH=/usr/lib/qt4/lib\nexport LD_LIBRARY_PATH\nexec " + quote(worker) + " " + mode;
     if (!directory.isEmpty()) command += " " + quote(directory);
     foreach (QString argument, arguments) { require(safeName(argument), "Invalid package request."); command += " " + quote(argument); }
+    startRootCommand(helper, command);
+}
+void ApplicationUI::startRootCommand(const QString &helper, const QString &command) {
+    m_root.start(helper, QStringList());
+    require(m_root.waitForStarted(10000), "Cannot start the AutoRoot helper: " + m_root.errorString());
     QByteArray input = (command + "\n").toUtf8();
     require(m_root.write(input) == input.size(), "Cannot send root package request."); m_root.closeWriteChannel();
 }
 void ApplicationUI::rootOutput() {
     QString output = QString::fromUtf8(m_root.readAllStandardOutput()); m_rootText += output;
-    if (m_rootMode == "--install" || m_rootMode == "--recover" || m_rootMode == "--install-bar" || m_rootMode == "--install-community" || m_rootMode == "--uninstall-community") m_log += output;
+    if (m_rootMode == "--install" || m_rootMode == "--recover" || m_rootMode == "--install-bar" || m_rootMode == "--install-community" || m_rootMode == "--uninstall-community" || m_rootMode == "--bootstrap") m_log += output;
     if (m_log.size() > 65536) m_log = m_log.right(65536); emit changed();
 }
 void ApplicationUI::rootError(QProcess::ProcessError) {
@@ -617,12 +646,24 @@ void ApplicationUI::recoverUpdate() {
 void ApplicationUI::rootFinished(int code, QProcess::ExitStatus state) {
     rootOutput();
     int errorAt = m_rootText.lastIndexOf("BCM_ERROR ");
-    if (state != QProcess::NormalExit || code != 0 || errorAt >= 0) {
+    if (state != QProcess::NormalExit || code != 0 || errorAt >= 0 ||
+        (m_rootMode == "--bootstrap" && (m_rootText.contains("Error:") || m_rootText.contains("Warning:")))) {
         if (m_rootMode == "--install-bridge" || m_rootMode == "--install-community") cleanupDownloads();
         m_log += m_rootText.right(65536);
-        fail(errorAt < 0 ? "Package request stopped. Check AutoRoot access and the installation log." : m_rootText.mid(errorAt + 10).trimmed()); return;
+        fail(errorAt >= 0 ? m_rootText.mid(errorAt + 10).trimmed() :
+            m_rootMode == "--bootstrap" ? "BC Manager setup failed. Check the installation log, then retry Refresh." :
+            "Package request stopped. Check AutoRoot access and the installation log."); return;
     }
     try {
+        if (m_rootMode == "--bootstrap") {
+            require(matchingRootWorker(), "AutoRoot setup finished, but the BC Manager worker does not match this BAR.");
+            const QString nextMode = m_afterBootstrapMode, nextDirectory = m_afterBootstrapDirectory;
+            const QStringList nextArguments = m_afterBootstrapArguments;
+            m_afterBootstrapMode.clear(); m_afterBootstrapDirectory.clear(); m_afterBootstrapArguments.clear();
+            m_status = "Checking installed packages..."; emit changed();
+            startRoot(nextMode, nextDirectory, nextArguments);
+            return;
+        }
         if (m_rootMode == "--status-community") {
             m_communityInstalled.clear();
             foreach (QString line, m_rootText.split('\n')) if (line.startsWith("BCM_COMMUNITY_STATUS ")) {

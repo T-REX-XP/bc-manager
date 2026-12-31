@@ -77,6 +77,13 @@ docker run --rm --network none --entrypoint /bin/bash \
       ntoarm-readelf -h "$binary" | grep -q "Class:.*ELF32"
       ntoarm-readelf -d "$binary" > "$binary.dependencies"
     done
+  '
+python3 "$root/scripts/make-bcm-self-bootstrap.py" --stage "$stage"
+docker run --rm --network none --entrypoint /bin/bash \
+  --mount "type=bind,source=$stage,target=/output" \
+  --workdir /output "$ndk_runtime_image" -c '
+    source /root/bbndk/bbndk-env_10_3_1_995.sh >/dev/null
+    set -euo pipefail
     blackberry-nativepackager -package bcm-manager.bar bar-descriptor.xml
   '
 python3 "$root/scripts/finish-bcm-build.py" --stage "$stage" --output "$output" --build "$build" --go-image "$go_image"

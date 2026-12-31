@@ -1,9 +1,9 @@
 # BC Manager setup and maintenance
 
 BC Manager installs Patcher4 add-ons over HTTPS on phones running BB10 10.3.1
-or newer with the matching AutoRoot v4 installer. The BAR provides the app.
-Its matching bootstrap ZIP installs the BAR and the worker that verifies and
-applies add-on ZIPs. The BlackBerry Software Updates experiment has its own
+or newer with the matching AutoRoot v4 installer. The BAR provides the app and
+an embedded worker setup package. On first Refresh, the app installs the worker
+that verifies and applies add-on ZIPs. The BlackBerry Software Updates experiment has its own
 [lab notes](NATIVE_OTA.md).
 
 ## How delivery works
@@ -15,7 +15,7 @@ flowchart TD
     Sign --> Backend["BC Manager backend verifies signature and ZIPs"]
     Backend --> Store["Persistent catalog, release history and ZIPs"]
     Store --> App["BC Manager downloads over HTTPS"]
-    Bootstrap["Matching BAR and bootstrap ZIP"] --> App
+    Bootstrap["BAR with embedded worker setup"] --> App
     App --> Worker["Worker verifies and previews the update"]
     Worker --> Installer["Existing AutoRoot installer applies approved ZIPs"]
     Installer --> Receipt["Worker verifies installed files and records versions"]

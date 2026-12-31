@@ -9,7 +9,7 @@ byte size, and SHA-256 digest; signatures are optional.
 
 - `src/native/bcm-manager`: Cascades app, root worker, and HTTPS downloader.
 - `src/bcm-backend`: Go catalog and package service.
-- `scripts`: BAR/bootstrap build, verified deployment and catalog publishing.
+- `scripts`: BAR build, verified deployment and catalog publishing.
 - `registry/registry.json`: versioned community add-on index.
 - `addons/<id>/<version>.zip`: reviewed binary packages served by Pages.
 - `site`: GitHub Pages frontend that reads the registry JSON.
@@ -47,7 +47,8 @@ Docker images. Set the repository variable
 `BCM_RELEASE_PUBLIC_KEY` to the existing catalog verification public PEM. Run
 the workflow on `main` with a new build number, or push a
 `bc-manager-vMAJOR.MINOR.PATCH.BUILD` tag matching `bar-descriptor.xml`.
-Published assets include the BAR, bootstrap ZIP, build receipt and SHA256SUMS.
+The release has one BAR asset; its SHA-256 is in the release notes. The workflow
+artifact retains the bootstrap ZIP and build receipt for operator recovery.
 The release job restores compressed caches of the immutable Docker images and
 the QNX Go compiler output. It skips saving an image cache when runner disk
 space is low; the build still pulls the pinned images.

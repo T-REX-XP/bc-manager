@@ -59,6 +59,10 @@ public CA and the fixed BCM origin. It avoids the handset Qt TLS 1.0 client path
 `catalog.*` owns strict
 signature/archive validation. `worker.cpp` owns one-shot privileged installation
 through AutoRoot's existing installer and its root-only transaction records.
+The BAR embeds `self-bootstrap.zip`, a worker-only AutoRoot package. On first
+Refresh, the app installs this package through the handset's trusted AutoRoot
+installer if its root worker is missing or differs from the BAR. No separate
+bootstrap download is needed for normal handset setup.
 
 The publisher key is a public build input. Build with `scripts/build-bcm-manager.ps1`,
 prepare releases with `scripts/prepare-bcm-release.py`, and upload them using

@@ -3,6 +3,7 @@ import base64
 import copy
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -26,6 +27,7 @@ def module(name, filename):
 
 
 verify = module('bcm_build_verify', 'verify-bcm-build.py')
+make_self_setup = module('bcm_self_setup', 'make-bcm-self-bootstrap.py')
 backend = module('bcm_deploy_backend', 'deploy-bcm-backend.py')
 
 
@@ -36,6 +38,14 @@ def fixture(directory, package_name=verify.APP_PACKAGE_NAME):
     files.update({'native/config/release-key.pem': b'-----BEGIN PUBLIC KEY-----\nfixture-public-only\n-----END PUBLIC KEY-----\n',
                   'native/config/package-verify.sh': b'#!/bin/sh\nexit 0\n',
                   'native/config/tls-ca.pem': b'public CA fixture', 'native/assets/main.qml': b'Page {}'})
+    self_setup = io.BytesIO()
+    with zipfile.ZipFile(self_setup, 'w') as archive:
+        archive.writestr('MANIFEST', b'Package-Id: bcm-manager\n')
+        for name in ('bcm-worker', 'config/release-key.pem', 'config/package-verify.sh'):
+            archive.writestr('init/' + name, files['native/' + name])
+        archive.writestr('init/trusted', b'bcm-worker\nconfig/package-verify.sh\n')
+        archive.writestr('init/perms', verify.PERMISSIONS)
+    files['native/self-bootstrap.zip'] = self_setup.getvalue()
     manifest = 'Application-Name: BC Manager\nPackage-Name: ' + package_name + '\nPackage-Id: testRel_fixture\nApplication-Version: ' + version + '\nPackage-Version: ' + version + '\n\n'
     for name, data in files.items():
         digest = base64.urlsafe_b64encode(hashlib.sha512(data).digest()).decode().rstrip('=')
@@ -63,6 +73,19 @@ def fixture(directory, package_name=verify.APP_PACKAGE_NAME):
 
 
 class BuildVerificationTests(unittest.TestCase):
+    def test_embedded_setup_contains_only_matching_worker_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary)
+            (stage / 'config').mkdir()
+            (stage / 'bcm-worker').write_bytes(b'\x7fELFworker')
+            (stage / 'config/package-verify.sh').write_bytes(b'#!/bin/sh\n')
+            (stage / 'config/release-key.pem').write_bytes(b'-----BEGIN PUBLIC KEY-----\nfixture\n')
+            with zipfile.ZipFile(make_self_setup.build(stage)) as archive:
+                self.assertEqual(set(archive.namelist()), {'MANIFEST', 'init/bcm-worker',
+                    'init/config/package-verify.sh', 'init/config/release-key.pem', 'init/trusted', 'init/perms'})
+                self.assertEqual(archive.read('init/bcm-worker'), b'\x7fELFworker')
+                self.assertNotIn('pkg.bar', archive.namelist())
+
     def test_posix_checksum_matches_system_cksum(self):
         self.assertEqual(verify.posix_cksum(b''), '4294967295:0')
         self.assertEqual(verify.posix_cksum(b'abc'), '1219131554:3')

@@ -20,6 +20,7 @@
     <platformArchitecture>armle-v7</platformArchitecture>
     <asset path="bcm-manager" entry="true" type="Qnx/Elf">bcm-manager</asset>
     <asset path="bcm-worker" type="Qnx/Elf">bcm-worker</asset>
+    <asset path="self-bootstrap.zip">self-bootstrap.zip</asset>
     <asset path="bcm-fetch" type="Qnx/Elf">bcm-fetch</asset>
     <asset path="assets">assets</asset>
     <asset path="config">config</asset>

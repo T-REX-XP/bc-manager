@@ -2,6 +2,7 @@
 import argparse
 import base64
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -123,6 +124,19 @@ def verify(receipt_path, check_source=False):
             require(digest(bar.read('native/config/' + name)) == receipt[field], 'Configuration receipt mismatch: ' + name)
         for name in sorted(native):
             files[app + '/' + name] = posix_cksum(bar.read(name))
+        require('native/self-bootstrap.zip' in native, 'BAR has no embedded worker setup.')
+        with zipfile.ZipFile(io.BytesIO(bar.read('native/self-bootstrap.zip'))) as self_bootstrap:
+            expected = {'MANIFEST', 'init/bcm-worker', 'init/config/release-key.pem',
+                        'init/config/package-verify.sh', 'init/trusted', 'init/perms'}
+            require(set(self_bootstrap.namelist()) == expected and len(self_bootstrap.namelist()) == len(expected),
+                    'Unexpected embedded worker setup layout.')
+            require(self_bootstrap.testzip() is None, 'Corrupt embedded worker setup.')
+            require(self_bootstrap.read('MANIFEST') == b'Package-Id: bcm-manager\n', 'Embedded worker setup has wrong identity.')
+            require(self_bootstrap.read('init/trusted') == b'bcm-worker\nconfig/package-verify.sh\n' and
+                    self_bootstrap.read('init/perms') == PERMISSIONS, 'Embedded worker trust or permissions differ.')
+            for name in ('bcm-worker', 'config/release-key.pem', 'config/package-verify.sh'):
+                require(self_bootstrap.read('init/' + name) == bar.read('native/' + name),
+                        'Embedded worker setup differs from the BAR: ' + name)
         with open_archive(paths['bootstrapFile']) as bootstrap:
             expected = {'MANIFEST', 'pkg.bar', 'init/bcm-worker', 'init/config/release-key.pem', 'init/config/package-verify.sh', 'init/trusted', 'init/perms'}
             require(set(bootstrap.namelist()) == expected, 'Unexpected bootstrap layout.')

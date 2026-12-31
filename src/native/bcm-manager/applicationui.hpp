@@ -101,6 +101,7 @@ private:
     void startInstall(const QStringList &selection);
     void prepareStage();
     void startRoot(const QString &mode, const QString &directory, const QStringList &arguments = QStringList());
+    void startRootCommand(const QString &helper, const QString &command);
     void readInventory();
     void readPlan();
     void updateModel();
@@ -134,6 +135,8 @@ private:
     QByteArray m_envelope, m_body;
     QFile m_download;
     QString m_status, m_error, m_log, m_downloadDirectory, m_catalogDirectory, m_rootMode, m_rootText, m_selected;
+    QString m_afterBootstrapMode, m_afterBootstrapDirectory;
+    QStringList m_afterBootstrapArguments;
     QString m_updatePlan, m_planApproval, m_applicationDigest;
     qint64 m_limit, m_received;
     int m_index;

@@ -30,13 +30,15 @@ the same ZIPs (see the [desktop installer guide](DESKTOP_BAR_INSTALLER.md) and
 - To sideload an ordinary BB10 app, choose **Install application BAR** in
   the main screen's action menu. Pick a BAR, review its name and version,
   and tap **Install**. This works without a catalog connection once the
-  matching AutoRoot bootstrap is installed. BB10 enforces its signature and
+  embedded worker setup completes. BB10 enforces its signature and
   install policy. Firmware BARs and BlackCurrant patch BARs are excluded
   from this action.
 
-The AutoRoot bootstrap supplies the trusted native worker. On a fresh
-AutoRoot handset you can install the bootstrap from a local root terminal with
-`/var/rootdata/installer /path/to/bc-manager-bootstrap-VERSION.zip`.
+The BC Manager BAR includes its trusted native worker setup package. On an
+AutoRoot v4 handset, install the BAR and tap **Refresh**. BC Manager uses the
+existing AutoRoot installer to place the matching worker, verifies its bytes,
+and then checks installed packages. The separate bootstrap ZIP remains an
+operator recovery option for older BARs.
 
 Build the `uds_register.zip` payload with `scripts/build-uds-register.ps1`
 (see [BlackBerry Hub registration](UDS_REGISTER.md)).
@@ -90,10 +92,10 @@ App World binds each listing to its package identity. Use the
 [`bcman.blackcurrant.cloud` listing](https://appworld.blackcurrant.cloud/apps/bc-manager-8d6f2ab9)
 for 1.1.0.101 and later. The older `cloud.futurein.bcm.manager` listing contains
 builds that attempt to load the catalog from the retired host.
-An App World installation also needs the matching AutoRoot bootstrap ZIP to
-inspect or update installed patches. When that setup is missing, BC Manager
-shows the setup message above the catalog and marks installed versions as
-**Not checked**. After installing the bootstrap from a PC, tap **Refresh**.
+An App World installation of a current BAR sets up its matching AutoRoot worker
+on the first **Refresh**. Older BARs still need their separate bootstrap ZIP.
+If the worker cannot be installed or verified, BC Manager marks installed
+versions as **Not checked** and shows the setup error.
 
 The UI remains native Cascades/QML. HTTPS transfers run in a small unprivileged
 Go child process built with the same pinned QNX/ARM toolchain as neo-bridge.
@@ -361,7 +363,7 @@ The worker revalidates signatures, installer compatibility and root-owned copies
 of the signed ZIPs before changing installed packages. Existing addons and local
 identity/account state are backed up. Changed ELF inodes are moved aside before
 copying replacements; package-owned startup code remains responsible for activation.
-The initial bootstrap ZIP declares its worker and verifier under native `init/`
+The BAR's embedded setup ZIP declares its worker and verifier under native `init/`
 with `init/trusted` and `init/perms`. The existing installer owns their setup and
 boot trust restoration. BCM invokes that root-owned worker, which calls
 `/var/rootdata/installer <zip>` for each selected update, matching `install.ps1`.
