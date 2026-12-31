@@ -2,8 +2,10 @@
 
 Standalone BlackBerry 10 Cascades app and service for installing reviewed
 AutoRoot add-ons. The phone app and [static site](site/) read the same
-[registry](registry/README.md). Installable entries provide an immutable ZIP,
-byte size, and SHA-256 digest; signatures are optional.
+[registry](registry/README.md) as the BlackCurrant desktop installer. Installable
+entries provide an immutable ZIP, byte size and SHA-256 digest. Signatures are
+optional. Use the [shared registry skill](.agents/skills/bc-manager-registry/SKILL.md)
+when editing the registry or its artwork.
 
 ## Layout
 

@@ -3,7 +3,7 @@
     <id>bcman.blackcurrant.cloud</id>
     <name>BC Manager</name>
     <versionNumber>1.1.0</versionNumber>
-    <buildId>102</buildId>
+    <buildId>125</buildId>
     <platformVersion>10.3.1</platformVersion>
     <description>BlackCurrant Manager — install and update add-on packages on BlackBerry 10.</description>
     <author>BlackCurrant</author>

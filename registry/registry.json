@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-27",
+  "updated": "2026-12-31",
   "addons": [
     {
       "id": "camera-log",
@@ -83,7 +83,7 @@
       "summary": "Repairs BlackBerry ID sign-in on supported firmware.",
       "icon": {
         "path": "icons/bbid.png",
-        "alt": "BlackBerry ID icon"
+        "alt": "BlackBerry ID card with the BlackBerry logo"
       },
       "author": "BlackCurrant contributors",
       "maintainer": "T-REX-XP",

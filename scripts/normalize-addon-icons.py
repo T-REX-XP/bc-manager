@@ -1,5 +1,6 @@
 """Render distribution icons with the Weather tile's exact rounded alpha mask."""
 from pathlib import Path
+from shutil import copyfile
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,11 +13,14 @@ assert MASK.size == (128, 128)
 # Backgrounds fill the tile to its edge. They keep transparent source corners
 # from showing as dark squares after Cascades scales the image.
 TILES = {
-    'bbid': ((5, 48, 101), 124),
     'geolocation': ((0, 70, 65), 124),
     'uds-register': ((18, 100, 131), 128),
     'vpn-profile-sync': ((59, 83, 111), 128),
 }
+
+for folder in (SITE, HANDSET):
+    folder.mkdir(parents=True, exist_ok=True)
+    copyfile(SOURCE / 'bbid.png', folder / 'bbid.png')
 
 for name, (background, artwork_size) in TILES.items():
     source = Image.open(SOURCE / (name + '.png')).convert('RGBA')
@@ -35,6 +39,5 @@ for name, (background, artwork_size) in TILES.items():
     result.putalpha(MASK)
     assert ImageChops.difference(result.getchannel('A'), MASK).getbbox() is None
     for folder in (SITE, HANDSET):
-        folder.mkdir(parents=True, exist_ok=True)
         result.save(folder / (name + '.png'), optimize=True)
     print(f'{name}: 128x128, Weather alpha mask')
