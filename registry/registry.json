@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-31",
+  "updated": "2027-01-02",
   "addons": [
     {
       "id": "camera-log",
@@ -54,7 +54,7 @@
       "source": "https://github.com/T-REX-XP/bb10_patcher4",
       "support": "https://github.com/T-REX-XP/bc-manager/issues",
       "packageId": "appworld",
-      "version": "2026.12.25.0",
+      "version": "2027.1.2.0",
       "platform": "BlackBerry 10",
       "firmware": [
         "10.3.3; matching stock files required"
@@ -70,11 +70,11 @@
       "risk": "Changes BlackBerry World network handling and private file mappings.",
       "state": "installable",
       "artifact": {
-        "version": "2026.12.25.0",
-        "url": "https://t-rex-xp.github.io/bc-manager/addons/appworld-2026.12.25.0.zip",
-        "repositoryPath": "addons/appworld/2026.12.25.0.zip",
-        "sha256": "5a621c0b9c4586b5f191cf6c7b4a494e483d0fd4948ef149e7c62b607b8a8c53",
-        "size": 20593
+        "version": "2027.1.2.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/appworld-2027.1.2.0.zip",
+        "repositoryPath": "addons/appworld/2027.1.2.0.zip",
+        "sha256": "94b907f8be392c083aa94eacd6b64da6cdb017c6b35e5f6a6d70d4f2cdc1d39a",
+        "size": 20987
       }
     },
     {
@@ -90,7 +90,7 @@
       "source": "https://github.com/T-REX-XP/bb10_patcher4",
       "support": "https://github.com/T-REX-XP/bc-manager/issues",
       "packageId": "bbid-fix",
-      "version": "2026.12.25.0",
+      "version": "2027.1.2.0",
       "platform": "BlackBerry 10",
       "firmware": [
         "10.3.3; matching stock files required"
@@ -105,11 +105,11 @@
       "risk": "Changes the system BlackBerry ID agent.",
       "state": "installable",
       "artifact": {
-        "version": "2026.12.25.0",
-        "url": "https://t-rex-xp.github.io/bc-manager/addons/bbid-2026.12.25.0.zip",
-        "repositoryPath": "addons/bbid/2026.12.25.0.zip",
-        "sha256": "2abf038086d491ee9ce3551b3229596b451ae24d5856bd31d74ed642791670b7",
-        "size": 6297
+        "version": "2027.1.2.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/bbid-2027.1.2.0.zip",
+        "repositoryPath": "addons/bbid/2027.1.2.0.zip",
+        "sha256": "22326fe4588a03480408bcdda0516a98e1103055f8e9984d74cce7ee905db161",
+        "size": 6325
       }
     },
     {
@@ -125,7 +125,7 @@
       "source": "https://github.com/T-REX-XP/bb10_patcher4",
       "support": "https://github.com/T-REX-XP/bc-manager/issues",
       "packageId": "geolocation",
-      "version": "2026.12.25.0",
+      "version": "2027.1.2.0",
       "platform": "BlackBerry 10",
       "firmware": [
         "10.3.3; matching stock files required"
@@ -141,11 +141,11 @@
       "risk": "Changes the system location provider.",
       "state": "installable",
       "artifact": {
-        "version": "2026.12.25.0",
-        "url": "https://t-rex-xp.github.io/bc-manager/addons/geolocation-2026.12.25.0.zip",
-        "repositoryPath": "addons/geolocation/2026.12.25.0.zip",
-        "sha256": "0d74c44f9401bce2de24c3b44087e23ebde5f968e0132566c0b09550b160fab0",
-        "size": 4209
+        "version": "2027.1.2.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/geolocation-2027.1.2.0.zip",
+        "repositoryPath": "addons/geolocation/2027.1.2.0.zip",
+        "sha256": "75f12322a4cefbb92c1bd7ee984676b3de892f105a01d0b06a62f4e743987e64",
+        "size": 4260
       }
     },
     {
@@ -161,7 +161,7 @@
       "source": "https://github.com/T-REX-XP/bb10_patcher4",
       "support": "https://github.com/T-REX-XP/bc-manager/issues",
       "packageId": "maps",
-      "version": "2026.12.25.0",
+      "version": "2027.1.2.0",
       "platform": "BlackBerry 10",
       "firmware": [
         "10.3.3; matching stock files required"
@@ -177,11 +177,11 @@
       "risk": "Changes Maps application files and network routing.",
       "state": "installable",
       "artifact": {
-        "version": "2026.12.25.0",
-        "url": "https://t-rex-xp.github.io/bc-manager/addons/maps-2026.12.25.0.zip",
-        "repositoryPath": "addons/maps/2026.12.25.0.zip",
-        "sha256": "82a9d9a4fc0850318500ddd327b979f3603eb946d15e773b76802e33b60a251b",
-        "size": 6225855
+        "version": "2027.1.2.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/maps-2027.1.2.0.zip",
+        "repositoryPath": "addons/maps/2027.1.2.0.zip",
+        "sha256": "1d6bdf2cfbfcc66481ee55f709f77ce7f3e996d1a71678d70c01faa64c3cf66b",
+        "size": 6226810
       }
     },
     {
@@ -197,7 +197,7 @@
       "source": "https://github.com/T-REX-XP/bb10_patcher4",
       "support": "https://github.com/T-REX-XP/bc-manager/issues",
       "packageId": "uds_register",
-      "version": "2026.12.25.0",
+      "version": "2027.1.2.0",
       "platform": "BlackBerry 10",
       "firmware": [
         "10.3.3; matching stock files required"
@@ -213,11 +213,11 @@
       "risk": "Installs a root utility; account provisioning requires separate authorization.",
       "state": "installable",
       "artifact": {
-        "version": "2026.12.25.0",
-        "url": "https://t-rex-xp.github.io/bc-manager/addons/uds-register-2026.12.25.0.zip",
-        "repositoryPath": "addons/uds-register/2026.12.25.0.zip",
-        "sha256": "e8fc0870c600bf5bb47033d0df56e9e9dd5901e78eb530962ab3cc683f56a836",
-        "size": 19757
+        "version": "2027.1.2.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/uds-register-2027.1.2.0.zip",
+        "repositoryPath": "addons/uds-register/2027.1.2.0.zip",
+        "sha256": "eb9735cab9d33b800698803e2c41c3b12a3cb435827e1f69f8740ee867cbf13e",
+        "size": 20314
       }
     },
     {
@@ -233,7 +233,7 @@
       "source": "https://github.com/T-REX-XP/bb10_patcher4",
       "support": "https://github.com/T-REX-XP/bc-manager/issues",
       "packageId": "vpn-profile-sync",
-      "version": "2026.12.25.0",
+      "version": "2027.1.2.0",
       "platform": "BlackBerry 10",
       "firmware": [
         "10.3.3; matching stock files required"
@@ -249,11 +249,11 @@
       "risk": "Changes VPN profile synchronization behavior.",
       "state": "installable",
       "artifact": {
-        "version": "2026.12.25.0",
-        "url": "https://t-rex-xp.github.io/bc-manager/addons/vpn-profile-sync-2026.12.25.0.zip",
-        "repositoryPath": "addons/vpn-profile-sync/2026.12.25.0.zip",
-        "sha256": "2b2c293a442080f3c55dad4dfeae7559dfe46a4a1a3fad47ffe0dc315dfb081b",
-        "size": 2872194
+        "version": "2027.1.2.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/vpn-profile-sync-2027.1.2.0.zip",
+        "repositoryPath": "addons/vpn-profile-sync/2027.1.2.0.zip",
+        "sha256": "6ed2c4dd1ed92f8fa243683a46098fa370df5192b03c2dc58ce579c762886a86",
+        "size": 2947746
       }
     },
     {
@@ -269,7 +269,7 @@
       "source": "https://github.com/T-REX-XP/bb10_patcher4",
       "support": "https://github.com/T-REX-XP/bc-manager/issues",
       "packageId": "gYABgKOf0EhVEWtCxrbBQ00sPSg",
-      "version": "2026.12.25.0",
+      "version": "2027.1.2.0",
       "platform": "BlackBerry 10",
       "firmware": [
         "10.3.3; matching stock files required"
@@ -285,11 +285,11 @@
       "risk": "Changes the Weather application and its service libraries.",
       "state": "installable",
       "artifact": {
-        "version": "2026.12.25.0",
-        "url": "https://t-rex-xp.github.io/bc-manager/addons/weather-2026.12.25.0.zip",
-        "repositoryPath": "addons/weather/2026.12.25.0.zip",
-        "sha256": "6c528d422be6ea9e5207be6bb772c9b6eeb75deaeaefad382422ae03e1e34c69",
-        "size": 1191557
+        "version": "2027.1.2.0",
+        "url": "https://t-rex-xp.github.io/bc-manager/addons/weather-2027.1.2.0.zip",
+        "repositoryPath": "addons/weather/2027.1.2.0.zip",
+        "sha256": "92d6c2908fd30719a0d3eff685448f5a93f0fdf2d6064e485ee017497e1932d6",
+        "size": 1192079
       }
     }
   ]
