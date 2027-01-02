@@ -1,8 +1,7 @@
 # BC Manager backlog
 
 BC Manager delivers registry ZIPs with pinned SHA-256 digests over HTTPS and
-uses the existing AutoRoot installer. The legacy catalog has a separate signed
-release path. BB10 application BARs retain their native format and signatures.
+uses the existing AutoRoot installer. BB10 application BARs retain their native format and signatures.
 Keep offline firmware images on the existing build and recovery
 path. [Package layout](PACKAGE_LAYOUT.md) · [Current manager](BCM_MANAGER.md)
 
@@ -48,7 +47,7 @@ path. [Package layout](PACKAGE_LAYOUT.md) · [Current manager](BCM_MANAGER.md)
   the operator expects to use. Verify asynchronous activation, then repeat
   the checks after reboot before promoting packages that affect system
   services or boot.
-- [ ] **Remove managed packages safely.** Plan removal against recorded
+- [x] **Remove managed packages safely.** Plan removal against recorded
   ownership and reverse dependencies. Restore package-owned mappings and
   retire only verified package-owned outputs. Preserve shared files,
   independently installed prerequisites, private configuration and account
@@ -70,7 +69,6 @@ path. [Package layout](PACKAGE_LAYOUT.md) · [Current manager](BCM_MANAGER.md)
 
 - [ ] **Tablet / PlayBook port.** Deferred at the user's request. Investigate a
   separate build for BlackBerry Tablet OS, its native UI/runtime and root
-  installation contract. Preserve the existing HTTPS feed and telemetry
-  contract where compatible. Design for 1024×600 landscape and portrait,
+  installation contract. Preserve the registry format. Design for 1024×600 landscape and portrait,
   then validate launch, package inventory, installation and recovery on a
   physical PlayBook. The BB10 Cascades 10.3.1 phone BAR is not a Tablet OS build.

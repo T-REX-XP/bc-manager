@@ -10,6 +10,11 @@ int main(int argc, char **argv) {
             QList<bcm::RegistryAddon> addons = bcm::parseRegistry(bcm::readFile(args[2], 512 * 1024));
             foreach (bcm::RegistryAddon addon, addons)
                 printf("%s\t%s\t%s\n", addon.id.toUtf8().constData(), addon.state.toUtf8().constData(), addon.icon.toUtf8().constData());
+        } else if (args.size() == 4 && args[1] == "registry-order") {
+            const QList<bcm::RegistryAddon> addons = bcm::parseRegistry(bcm::readFile(args[2], 512 * 1024));
+            QStringList order;
+            foreach (bcm::RegistryAddon addon, bcm::communityInstallOrder(addons, args[3])) order << addon.id;
+            printf("%s\n", order.join(",").toUtf8().constData());
         } else if (args.size() == 3 && args[1] == "application-bar") {
             printf("%s\n", bcm::inspectApplicationBAR(args[2]).toUtf8().constData());
         } else if (args.size() == 4 && args[1] == "authors") {

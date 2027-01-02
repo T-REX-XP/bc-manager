@@ -3,7 +3,7 @@
 The BC Manager handset app, BlackCurrant desktop installer on Windows, Linux
 and macOS, and the community website read the same published JSON. Maintainers
 edit [registry.json](registry.json) in BC Manager. The Pages workflow validates
-it, copies it to the site root and stages the versioned ZIPs. [Published registry](https://t-rex-xp.github.io/bc-manager/registry.json)
+it, copies it to the site root and mirrors the current ZIPs from GitHub releases. [Published registry](https://t-rex-xp.github.io/bc-manager/registry.json)
 
 ## Registry manifest v1
 
@@ -41,10 +41,11 @@ handset BAR release delivers updated bundled artwork.
 
 ## AutoRoot ZIP manifest
 
-The `artifact.version` equals the entry's `version`. Commit the immutable
-ZIP at `artifact.repositoryPath`, using `addons/<id>/<version>.zip`. Set
-`artifact.url` to the HTTPS Pages URL under `addons/<id>-<version>.zip`.
-`artifact.size` is the exact byte count and `artifact.sha256` is the
+ZIPs are GitHub release assets and are never committed. The release tag is
+`<id>-v<version>` and the asset is `<id>-<version>.zip`. `artifact.version` equals
+the entry's `version`. `artifact.releaseUrl` is the release asset, which BC Manager
+downloads. `artifact.url` is the Pages mirror for BC Manager 1.1.0.143 and older
+and the desktop installer. `artifact.size` is the exact byte count and `artifact.sha256` is the
 64-character lowercase hex digest of the published ZIP. Keep the ZIP within
 128 MiB for the handset. Publish changed ZIP bytes with a new version and URL.
 
@@ -55,6 +56,21 @@ time, both apps verify the downloaded size, digest and package ID. BC Manager
 also checks the manifest version on the handset. The apps show a review before
 applying an AutoRoot ZIP. Confirm any firmware activation with the module's
 own verification procedure.
+
+## Publish a patch version
+
+1. Add or update the entry in `registry.json`. Leave a new entry `source-only`.
+2. Run `python scripts/register-patch.py <id> <zip>`. It checks the ZIP and
+   updates `registry.json` and [releases.json](releases.json), which records the
+   size and SHA-256 of every published version.
+3. Create the release it names and upload the ZIP it names. Do not mark it as the
+   latest release.
+4. Run `python scripts/generate-known-releases.py` and
+   `python scripts/validate-registry.py`, which downloads and checks the asset.
+5. Push. Pages publishes the registry.
+
+Never replace an asset. Changed bytes need a new version; a replaced asset fails
+the size or SHA-256 check everywhere.
 
 ## Verification
 
@@ -70,10 +86,8 @@ cover the maintainer workflow.
 ## Patcher4 packages
 
 The seven Patcher4 packages were imported from its reviewed 2026-12-25 public
-release. `scripts/import-patcher4-addons.py` pins each original release ZIP
-digest, retains the binary payload and permissions, removes the release's
-unsupported root `RELEASE` marker, and adds `Package-Version: 2026.12.25.0`
-to each manifest for BC Manager's install/status contract. The prepared
+release. The import kept the payload and permissions, removed the unsupported
+root `RELEASE` marker and added `Package-Version` to each manifest. The prepared
 Neo Bridge ZIP is excluded because it carries a handset-specific identity.
 Packages that depend on a prepared bridge say so in `requires`; the registry
 does not supply or provision that private bridge.

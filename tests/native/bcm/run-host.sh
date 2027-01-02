@@ -24,7 +24,11 @@ c++ -std=c++11 -fPIC -O2 -Wall -Wextra -Wno-deprecated-declarations \
     $(pkg-config --cflags Qt5Core openssl libarchive) -I "$root/src/native/bcm-manager" \
     "$root/src/native/bcm-manager/catalog.cpp" "$root/src/native/bcm-manager/worker.cpp" "$build/cJSON.o" \
     $(pkg-config --libs Qt5Core openssl libarchive) -o "$build/bcm-worker-fixture"
-BCM_CATALOG_FIXTURE="$build/bcm-catalog-fixture" BCM_WORKER_FIXTURE="$build/bcm-worker-fixture" \
+c++ -std=c++11 -fPIC -O2 -Wall -Wextra -Wno-deprecated-declarations -DBCM_TEST_PATHMGR \
+    $(pkg-config --cflags Qt5Core openssl libarchive) -I "$root/src/native/bcm-manager" \
+    "$root/src/native/bcm-manager/catalog.cpp" "$root/src/native/bcm-manager/worker.cpp" "$build/cJSON.o" \
+    $(pkg-config --libs Qt5Core openssl libarchive) -o "$build/bcm-replace-fixture"
+BCM_REPLACE_FIXTURE="$build/bcm-replace-fixture" BCM_CATALOG_FIXTURE="$build/bcm-catalog-fixture" BCM_WORKER_FIXTURE="$build/bcm-worker-fixture" \
     python3 -B -m unittest discover -s "$root/tests" -p 'test_bcm_*.py' -v
 if test -n "${BCM_SMOKE_CATALOG:-}"; then
     "$build/bcm-catalog-fixture" catalog "$BCM_SMOKE_CATALOG" "$BCM_SMOKE_PUBLIC_KEY"

@@ -147,3 +147,12 @@ jobs:
           gh release create "$tag" \
             "dist/release/bc-manager-$BCM_VERSION.bar" \
             "${options[@]}"
+  appworld:
+    needs: [build, publish]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-appworld.yml
+    with:
+      version: ${{ needs.build.outputs.version }}
+    secrets:
+      BB_WORLD_TOKEN: ${{ secrets.BB_WORLD_TOKEN }}

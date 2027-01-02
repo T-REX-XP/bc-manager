@@ -3,136 +3,69 @@ import bb.cascades 1.4
 import bb.system 1.2
 import bb.cascades.pickers 1.0
 
-NavigationPane {
-    id: navigation
+TabbedPane {
+    id: tabs
     property string lastError: ""
-    onPopTransitionEnded: page.destroy()
-    Menu.definition: MenuDefinition {
-        settingsAction: SettingsActionItem { onTriggered: navigation.push(settingsDefinition.createObject()) }
-        actions: [
-            ActionItem { title: "Refresh patches"; imageSource: "asset:///icons/refresh.png"; enabled: !manager.communityBusy && !manager.busy; onTriggered: manager.refreshCommunity() },
-            ActionItem { title: "About"; imageSource: "asset:///icons/info.png"; onTriggered: navigation.push(aboutDefinition.createObject()) }
-        ]
+    showTabsOnActionBar: true
+    activeTab: onlineTab
+
+    function currentNavigation() {
+        return activeTab === localTab ? localNavigation :
+            activeTab === activityTab ? activityNavigation : onlineNavigation;
     }
 
-    Page {
-        titleBar: TitleBar { title: "BC Manager" }
-        actionBarVisibility: ChromeVisibility.Visible
+    Menu.definition: MenuDefinition {
+        settingsAction: SettingsActionItem { onTriggered: tabs.currentNavigation().push(settingsDefinition.createObject()) }
         actions: [
             ActionItem {
-                title: "Install application BAR"
-                imageSource: "asset:///icons/install-bar.png"
-                ActionBar.placement: ActionBarPlacement.OnBar
-                enabled: !manager.busy
-                onTriggered: applicationPicker.open()
+                title: "Refresh patches"
+                imageSource: "asset:///icons/refresh.png"
+                enabled: !manager.communityBusy && !manager.busy
+                onTriggered: manager.refreshCommunity()
             },
             ActionItem {
-                title: "Install patch ZIP"
-                imageSource: "asset:///icons/install-patch.png"
-                ActionBar.placement: ActionBarPlacement.OnBar
-                enabled: !manager.busy
-                onTriggered: patchPicker.open()
-            },
-            ActionItem {
-                title: "Installation log"
-                imageSource: "asset:///icons/installation-log.png"
-                ActionBar.placement: ActionBarPlacement.OnBar
-                onTriggered: navigation.push(logDefinition.createObject())
+                title: "About"
+                imageSource: "asset:///icons/info.png"
+                onTriggered: tabs.currentNavigation().push(aboutDefinition.createObject())
             }
         ]
-        Container {
-            Label {
-                visible: manager.communityBusy || manager.communityStatus.indexOf("Could not load") === 0 || manager.communityStatus.indexOf("Invalid registry") === 0
-                text: manager.communityStatus
-                textStyle.base: SystemDefaults.TextStyles.SmallText
-                multiline: true
-                leftMargin: ui.du(2)
-                rightMargin: ui.du(2)
-            }
-            Container {
-                visible: manager.packageCount > 0 && (manager.busy || manager.error.length > 0 || manager.status.indexOf("Neo-bridge ") === 0)
-                leftPadding: ui.du(2)
-                rightPadding: ui.du(2)
-                topPadding: ui.du(1)
-                bottomPadding: ui.du(1)
-                Label { text: manager.error.length ? manager.error : manager.status; textStyle.base: SystemDefaults.TextStyles.SmallText; multiline: true }
-                ProgressIndicator { fromValue: 0; toValue: 1; value: manager.progress; visible: manager.busy; horizontalAlignment: HorizontalAlignment.Fill }
-            }
-            Container {
-                layout: DockLayout {}
-                layoutProperties: StackLayoutProperties { spaceQuota: 1 }
-                ListView {
-                    id: packageList
-                    scrollRole: ScrollRole.Main
-                    property bool updaterBusy: manager.busy
-                    dataModel: manager.packageModel
-                    function installNamedPackage(name) { manager.installPackage(name); }
-                    listItemComponents: [
-                        ListItemComponent {
-                            StandardListItem {
-                                id: packageRow
-                                title: ListItemData.title
-                                imageSource: ListItemData.icon || "asset:///packages/package.png"
-                                description: {
-                                    if (ListItemData.community) return ListItemData.installed ? "Installed " + ListItemData.installedVersion : ListItemData.version + (ListItemData.state === "installable" ? " · Ready to install" : " · Source available");
-                                    if (!ListItemData.state) return "Checking…";
-                                    if (ListItemData.state === "unavailable") return ListItemData.installedVersion;
-                                    if (ListItemData.state === "installed") return ListItemData.version;
-                                    if (ListItemData.state === "absent") return "Available " + ListItemData.version;
-                                    var installed = ListItemData.installedVersion === "Version unknown" ? "Unknown" : ListItemData.installedVersion;
-                                    return installed + " → " + ListItemData.version;
-                                }
-                                status: {
-                                    if (ListItemData.community) return ListItemData.installed ? "Installed" : ListItemData.state === "installable" ? "Install" : "View source";
-                                    if (ListItemData.state === "installed") return "Installed";
-                                    if (ListItemData.blockedAddon) return "Setup required";
-                                    if (ListItemData.canInstall) return ListItemData.state === "absent" ? "Install" : "Update";
-                                    return "";
-                                }
-                                contextActions: [
-                                    ActionSet {
-                                        title: ListItemData.title
-                                        ActionItem {
-                                            title: ListItemData.state === "absent" ? "Review install" : "Review update"
-                                            imageSource: "file:///usr/share/icons/bb_action_install.png"
-                                            enabled: ListItemData.canInstall === true && !packageRow.ListItem.view.updaterBusy
-                                            onTriggered: packageRow.ListItem.view.installNamedPackage(ListItemData.name)
-                                        }
-                                    }
-                                ]
-                            }
-                        }
-                    ]
-                    onTriggered: {
-                        var entry = dataModel.data(indexPath);
-                        if (entry.community) {
-                            manager.selectCommunity(entry.name);
-                            navigation.push(communityDetailDefinition.createObject());
-                        } else {
-                            manager.selectPackage(entry.name);
-                            navigation.push(packageDefinition.createObject());
-                        }
-                    }
-                }
-                Container {
-                    visible: manager.packageCount === 0
-                    horizontalAlignment: HorizontalAlignment.Center
-                    verticalAlignment: VerticalAlignment.Center
-                    leftPadding: ui.du(3)
-                    rightPadding: ui.du(3)
-                    ActivityIndicator { running: manager.communityBusy; visible: manager.communityBusy; horizontalAlignment: HorizontalAlignment.Center }
-                    Label { text: manager.communityBusy ? "Loading patches…" : "Patches unavailable"; textStyle.base: SystemDefaults.TextStyles.BodyText; horizontalAlignment: HorizontalAlignment.Center }
-                    Label {
-                        visible: !manager.communityBusy && manager.communityStatus.length > 0
-                        text: visible ? manager.communityStatus : ""
-                        multiline: true
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        textStyle.base: SystemDefaults.TextStyles.SmallText
-                        textStyle.textAlign: TextAlign.Center
-                    }
-                    Button { text: "Retry"; visible: !manager.communityBusy; horizontalAlignment: HorizontalAlignment.Center; onClicked: manager.refreshCommunity() }
+    }
+    Tab {
+        id: onlineTab
+        title: "Online"
+        imageSource: "asset:///icons/refresh.png"
+        NavigationPane {
+            id: onlineNavigation
+            onPopTransitionEnded: page.destroy()
+            OnlinePage {
+                onPatchSelected: {
+                    manager.selectCommunity(name);
+                    onlineNavigation.push(communityDetailDefinition.createObject());
                 }
             }
+        }
+    }
+    Tab {
+        id: localTab
+        title: "Local"
+        imageSource: "asset:///icons/install-bar.png"
+        NavigationPane {
+            id: localNavigation
+            onPopTransitionEnded: page.destroy()
+            LocalPage {
+                onChooseBar: applicationPicker.open()
+                onChooseZip: patchPicker.open()
+            }
+        }
+    }
+    Tab {
+        id: activityTab
+        title: "Activities"
+        imageSource: "asset:///icons/installation-log.png"
+        NavigationPane {
+            id: activityNavigation
+            onPopTransitionEnded: page.destroy()
+            LogPage {}
         }
     }
     attachedObjects: [
@@ -152,57 +85,50 @@ NavigationPane {
             mode: FilePickerMode.Picker
             onFileSelected: if (selectedFiles.length === 1) manager.reviewApplicationBAR(selectedFiles[0])
         },
-        SystemToast { id: applicationInstalledToast; body: "Application installed" },
         Sheet {
             id: reviewSheet
             onClosed: manager.finishReview(false)
             Page {
                 titleBar: TitleBar {
-                    title: manager.communityReview ? (manager.communityRemoving ? "Remove add-on" : "Review add-on") : manager.applicationReview ? "Review application" : "Review update plan"
-                    dismissAction: ActionItem {
-                        title: "Cancel"
-                        onTriggered: reviewSheet.close()
-                    }
+                    title: manager.previewOnly ? "Review requirements" :
+                        manager.communityRemoving ? "Review restore" : manager.applicationReview ?
+                        "Review application" : "Review install plan"
+                    dismissAction: ActionItem { title: "Cancel"; onTriggered: reviewSheet.close() }
                     acceptAction: ActionItem {
-                        title: manager.communityRemoving ? "Remove" : manager.communityReview || manager.applicationReview ? "Install" : "Apply"
-                        enabled: manager.updatePlan.length > 0
+                        title: manager.communityRemoving ? "Restore" :
+                            manager.communityReview || manager.applicationReview ? "Install" : "Apply"
+                        enabled: !manager.previewOnly && manager.updatePlan.length > 0
                         onTriggered: {
-                            manager.finishReview(true)
-                            reviewSheet.close()
+                            manager.finishReview(true);
+                            reviewSheet.close();
                         }
                     }
                 }
-                ScrollView {
-                    Container {
-                        topPadding: ui.du(2)
-                        leftPadding: ui.du(2)
-                        rightPadding: ui.du(2)
-                        bottomPadding: ui.du(2)
-                        Label {
-                            text: manager.updatePlan
-                            textFormat: TextFormat.Plain
-                            multiline: true
-                            horizontalAlignment: HorizontalAlignment.Fill
-                        }
+                DetailRows {
+                    function reviewEntries(summary, packages, removing, blocked) {
+                        var entries = [{ type: "text", text: summary }];
+                        if (packages.length > 0) entries.push({ type: "section", title:
+                            blocked ? "Blocking requirements" : removing ? "Original files" : "Install in this order" });
+                        for (var i = 0; i < packages.length; ++i) entries.push(packages[i]);
+                        return entries;
                     }
+                    entries: reviewEntries(manager.updatePlan, manager.reviewRows, manager.communityRemoving, manager.previewOnly)
                 }
             }
         },
-        ComponentDefinition { id: packageDefinition; source: "PackagePage.qml" },
         ComponentDefinition { id: communityDetailDefinition; source: "CommunityDetailPage.qml" },
-        ComponentDefinition { id: releaseDefinition; source: "ReleasePage.qml" },
-        ComponentDefinition { id: logDefinition; source: "LogPage.qml" },
         ComponentDefinition { id: aboutDefinition; source: "AboutPage.qml" },
         ComponentDefinition { id: settingsDefinition; source: "SettingsPage.qml" },
-        SystemToast { id: errorToast; body: "Could not complete the request. Open the installation log for details." },
+        SystemToast { id: applicationInstalledToast; body: "Application installed" },
+        SystemToast { id: errorToast; body: "Could not complete the request. Open Activities for details." },
         Connections {
             target: manager
             onReviewReady: reviewSheet.open()
             onApplicationInstalled: applicationInstalledToast.show()
             onChanged: {
-                if (!manager.error.length) navigation.lastError = "";
-                else if (manager.error !== navigation.lastError) {
-                    navigation.lastError = manager.error;
+                if (!manager.error.length) tabs.lastError = "";
+                else if (manager.error !== tabs.lastError) {
+                    tabs.lastError = manager.error;
                     errorToast.show();
                 }
             }

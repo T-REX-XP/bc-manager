@@ -1,9 +1,0 @@
-services:
-  bcm:
-    ports: ["127.0.0.1:18083:8080"]
-    labels:
-      traefik.enable: "false"
-networks:
-  dokploy-network:
-    external: false
-    name: bcm-local

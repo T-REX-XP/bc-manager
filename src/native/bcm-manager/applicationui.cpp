@@ -7,12 +7,8 @@
 #include <bb/cascades/ColorTheme>
 #include <bb/cascades/SceneCover>
 #include <QSettings>
-#include <sys/statvfs.h>
-#include <openssl/sha.h>
 #include <bb/ApplicationInfo>
-#include <bb/device/HardwareInfo>
 using namespace bcm;
-static const char CatalogURL[] = "https://bcm.blackcurrant.cloud/api/v1/catalog";
 static const char RegistryURL[] = "https://t-rex-xp.github.io/bc-manager/registry.json";
 static bool matchingRootWorker() {
     const QString app = QCoreApplication::applicationDirPath();
@@ -30,25 +26,10 @@ static void recordRegistryStatus(const QString &status) {
     QFile file(QDir::homePath() + "/bcm-registry-status.txt");
     if (file.open(QIODevice::WriteOnly)) file.write(status.toUtf8());
 }
-static QString packageIcon(const Package &p) {
-    QString fallback = "asset:///packages/" + p.name + ".png";
-    if (!QFileInfo(QCoreApplication::applicationDirPath() + "/assets/packages/" + p.name + ".png").isFile()) fallback = "asset:///packages/package.png";
-    if (p.icon.isEmpty()) return fallback;
-    unsigned char digest[SHA256_DIGEST_LENGTH];
-    SHA256(reinterpret_cast<const unsigned char *>(p.icon.constData()), p.icon.size(), digest);
-    QString directory = QDir::homePath() + "/bcm-icons";
-    QString path = directory + "/" + p.name + "-" + QByteArray(reinterpret_cast<char *>(digest), sizeof(digest)).toHex() + ".png";
-    if (!QFileInfo(path).isFile()) {
-        if (!QDir().mkpath(directory)) return fallback;
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(p.icon) != p.icon.size() || !file.flush()) { file.close(); QFile::remove(path); return fallback; }
-    }
-    return QUrl::fromLocalFile(path).toString();
-}
 
-ApplicationUI::ApplicationUI(QObject *parent) : QObject(parent), m_limit(0), m_received(0),
-    m_index(-1), m_busy(false), m_ready(false), m_installing(false), m_fetching(false), m_applicationReview(false), m_recoveryAvailable(false),
-    m_defaultVisualStyle(bb::cascades::VisualStyle::Bright), m_inventoryAt(0), m_progress(0), m_mainScene(0) {
+ApplicationUI::ApplicationUI(QObject *parent) : QObject(parent),
+    m_busy(false), m_applicationReview(false),
+    m_defaultVisualStyle(bb::cascades::VisualStyle::Bright), m_progress(0), m_mainScene(0) {
     bb::ApplicationInfo info; m_appVersion = info.version();
     // Capture the platform's choice before applying a persisted app override.
     bb::cascades::ThemeSupport *themes = bb::cascades::Application::instance()->themeSupport();
@@ -57,10 +38,12 @@ ApplicationUI::ApplicationUI(QObject *parent) : QObject(parent), m_limit(0), m_r
     m_themePreference = settings.value("appearance/theme", "system").toString();
     if (m_themePreference != "light" && m_themePreference != "dark") m_themePreference = "system";
     applyTheme();
-    m_telemetry.setStandardOutputFile("/dev/null"); m_telemetry.setStandardErrorFile("/dev/null");
     m_status = "Checking available packages...";
     m_communityBusy = false;
     m_communityReview = false;
+    m_previewOnly = false;
+    m_restoreRecovery = false;
+    m_communityIndex = 0;
     m_communityRemoving = false;
     m_communityReceivedBytes = 0;
     m_communityStatus = "Open Community patches to load the registry.";
@@ -70,12 +53,6 @@ ApplicationUI::ApplicationUI(QObject *parent) : QObject(parent), m_limit(0), m_r
     connect(&m_communityFetch, SIGNAL(finished(int,QProcess::ExitStatus)), this, SLOT(communityFinished(int,QProcess::ExitStatus)));
     connect(&m_communityDownload, SIGNAL(readyReadStandardOutput()), this, SLOT(communityDownloadReceived()));
     connect(&m_communityDownload, SIGNAL(finished(int,QProcess::ExitStatus)), this, SLOT(communityDownloadFinished(int,QProcess::ExitStatus)));
-    m_catalogDirectory = QDir::homePath() + "/bcm-catalog";
-    m_timeout.setSingleShot(true);
-    connect(&m_timeout, SIGNAL(timeout()), this, SLOT(requestTimedOut()));
-    connect(&m_fetch, SIGNAL(readyReadStandardOutput()), this, SLOT(received()));
-    connect(&m_fetch, SIGNAL(finished(int,QProcess::ExitStatus)), this, SLOT(finished(int,QProcess::ExitStatus)));
-    connect(&m_fetch, SIGNAL(error(QProcess::ProcessError)), this, SLOT(fetchError(QProcess::ProcessError)));
     connect(&m_root, SIGNAL(readyReadStandardOutput()), this, SLOT(rootOutput()));
     connect(&m_root, SIGNAL(finished(int,QProcess::ExitStatus)), this, SLOT(rootFinished(int,QProcess::ExitStatus)));
     connect(&m_root, SIGNAL(error(QProcess::ProcessError)), this, SLOT(rootError(QProcess::ProcessError)));
@@ -104,22 +81,20 @@ void ApplicationUI::showMainScene() {
     if (m_mainScene) bb::cascades::Application::instance()->setScene(m_mainScene);
 }
 QString ApplicationUI::coverTitle() const {
-    if (!m_error.isEmpty()) return "Needs attention";
-    if (!m_ready) return "Not checked";
-    int updates = 0; bool blocked = false;
-    foreach (QVariantMap row, m_inventory) {
-        if (row.value("canInstall").toBool()) ++updates;
-        if (!row.value("blockedAddon").toString().isEmpty()) blocked = true;
-    }
+    if (!m_error.isEmpty() || !m_communityIncomplete.isEmpty()) return "Needs attention";
+    if (m_communityChecked.isEmpty()) return "Not checked";
+    int updates = 0;
+    foreach (RegistryAddon addon, m_communityAddons) if (updateAvailable(addon)) ++updates;
     if (updates == 1) return "1 update available";
-    if (updates > 1) return QString::number(updates) + " updates available";
-    return blocked ? "Setup required" : "Up to date";
+    return updates > 1 ? QString::number(updates) + " updates available" : QString("Up to date");
 }
 QString ApplicationUI::coverDetail() const {
     if (!m_error.isEmpty()) return "Open BC Manager";
     if (m_busy) return m_progress > 0 ? QString::number(int(m_progress * 100)) + "%" : QString();
-    if (!m_ready) return "Open to check packages";
-    return QString::number(m_catalog.packages.size()) + " packages";
+    if (m_communityChecked.isEmpty()) return "Open to check patches";
+    int installed = 0;
+    foreach (RegistryAddon addon, m_communityAddons) if (m_communityInstalled.contains(addon.packageId)) ++installed;
+    return QString::number(installed) + " of " + QString::number(m_communityAddons.size()) + " installed";
 }
 void ApplicationUI::applyTheme() {
     bb::cascades::ThemeSupport *themes = bb::cascades::Application::instance()->themeSupport();
@@ -137,76 +112,133 @@ void ApplicationUI::setThemePreference(const QString &preference) {
     applyTheme();
     emit themePreferenceChanged();
 }
-QVariantMap ApplicationUI::selectedPackage() const {
-    foreach (Package p, m_catalog.packages) if (p.name == m_selected) {
-        QVariantMap row = m_inventory.value(p.name);
-        row["name"] = p.name; row["title"] = p.title; row["author"] = p.author; row["version"] = p.version; row["icon"] = packageIcon(p);
-        if (p.size < 1024) row["download"] = QString::number(p.size) + " B";
-        else if (p.size < 1024 * 1024) row["download"] = QString::number((p.size + 1023) / 1024) + " KB";
-        else row["download"] = QString::number(p.size / (1024.0 * 1024.0), 'f', 1) + " MB";
-        row["dependencies"] = dependencySummary(m_catalog, p).join("\n");
-        row["installsDependencies"] = !p.requires.isEmpty(); return row;
-    }
-    return QVariantMap();
+static QString versionLabel(const QString &version) {
+    return version == "unknown" ? QString("Version not recorded") : "Version " + version;
 }
-void ApplicationUI::selectPackage(const QString &name) { m_selected = name; emit changed(); }
-bool ApplicationUI::canInstall() const {
-    if (m_busy || !m_ready) return false;
-    foreach (QVariantMap row, m_inventory) if (row.value("canInstall").toBool()) return true;
-    return false;
+static bool needsPreparedBridge(const RegistryAddon &addon) {
+    return addon.requires.contains("Prepared Neo Bridge") ||
+        addon.requires.contains("Prepared Neo Bridge with Maps routing");
+}
+bool ApplicationUI::updateAvailable(const RegistryAddon &addon) const {
+    if (addon.state != "installable" || !m_communityInstalled.contains(addon.packageId)) return false;
+    const QString current = m_communityInstalled.value(addon.packageId);
+    return current != addon.version && (!validVersion(current) || !versionAtLeast(current, addon.version));
+}
+QStringList ApplicationUI::communityPlan(const QString &id, QList<RegistryAddon> *queue, bool *blocked,
+                                         QVariantList *rows) const {
+    QStringList lines;
+    bool bridgeListed = false;
+    *blocked = false;
+    foreach (RegistryAddon addon, communityInstallOrder(m_communityAddons, id)) {
+        QString version = addon.version, state, detail;
+        if (!m_communityChecked.contains(addon.packageId)) {
+            state = "Not checked"; detail = "Refresh to check this package on the handset";
+            *blocked = true;
+        } else if (m_communityIncomplete.contains(addon.packageId) &&
+            (!m_communityRepairable.contains(addon.packageId) || addon.state != "installable")) {
+            state = "Recovery required"; detail = "Incomplete installation";
+            *blocked = true;
+        } else if (needsPreparedBridge(addon) && !m_communityInstalled.contains("neo-bridge")) {
+            state = "Setup required"; detail = "Requires configured Neo Bridge";
+            if (rows && !bridgeListed) {
+                QVariantMap prerequisite;
+                prerequisite["title"] = "Configured Neo Bridge";
+                prerequisite["description"] = "Device prerequisite";
+                prerequisite["status"] = "Missing";
+                rows->append(prerequisite);
+                bridgeListed = true;
+            }
+            *blocked = true;
+        } else if (m_communityIncomplete.contains(addon.packageId)) {
+            state = "Will repair"; detail = "Damaged files are rebuilt from the originals";
+            queue->append(addon);
+        } else if (addon.id == id && updateAvailable(addon)) {
+            state = "Will update"; detail = "Installed: " + m_communityInstalled.value(addon.packageId);
+            queue->append(addon);
+        } else if (addon.id == id && addon.state == "installable" && m_communityInstalled.value(addon.packageId) == addon.version) {
+            state = "Will check"; detail = "Nothing changes if every file is intact";
+            queue->append(addon);
+        } else if (m_communityInstalled.contains(addon.packageId)) {
+            version = m_communityInstalled.value(addon.packageId); state = "Already installed";
+        } else if (addon.state != "installable") {
+            state = "Unavailable"; detail = "No installable release";
+            *blocked = true;
+        } else {
+            state = "Will install";
+            queue->append(addon);
+        }
+        lines << addon.name + " " + version + QString::fromUtf8(" — ") + (detail.isEmpty() ? state : detail);
+        if (rows) {
+            QVariantMap row;
+            row["packageId"] = addon.packageId;
+            row["title"] = addon.name;
+            row["description"] = versionLabel(version) + QString::fromUtf8(" · ") + (detail.isEmpty() ?
+                (addon.id == id ? "Selected package" : "Required package") : detail);
+            row["status"] = state;
+            rows->append(row);
+        }
+    }
+    return lines;
 }
 void ApplicationUI::updateModel() {
     m_model.clear();
+    // The section already says whether a package is installed, so each row only
+    // needs its name, version and, when something is wrong, one short status.
+    QVariantList attention, updates, installedRows, available, unchecked;
     foreach (RegistryAddon a, m_communityAddons) {
         QVariantMap row;
-        row["name"] = a.id; row["title"] = a.name; row["version"] = a.version;
-        row["community"] = true; row["state"] = a.state; row["canInstall"] = a.state == "installable";
+        row["name"] = a.id; row["title"] = a.name; row["version"] = a.version; row["summary"] = a.summary;
+        row["state"] = a.state;
         row["installed"] = m_communityInstalled.contains(a.packageId);
+        row["incomplete"] = m_communityIncomplete.contains(a.packageId);
+        QList<RegistryAddon> queue;
+        bool blocked;
+        communityPlan(a.id, &queue, &blocked);
+        row["blocked"] = blocked;
+        row["canInstall"] = !blocked && !row["installed"].toBool() && !queue.isEmpty();
         row["installedVersion"] = m_communityInstalled.value(a.packageId);
+        row["installStatus"] = !m_communityChecked.contains(a.packageId) ? "Not checked" :
+            row["incomplete"].toBool() ? "Incomplete" : row["installed"].toBool() ? "Installed" : "Not installed";
         QString localIcon = "assets/packages/" + a.id + ".png";
         row["icon"] = QFileInfo(QCoreApplication::applicationDirPath() + "/" + localIcon).isFile()
             ? "asset:///packages/" + a.id + ".png" : "asset:///packages/package.png";
-        m_model.append(QVariant(row));
+        const bool installed = row["installed"].toBool();
+        const QString current = row["installedVersion"].toString();
+        const QString latest = "Latest " + a.version;
+        row["versionText"] = !m_communityChecked.contains(a.packageId) || row["incomplete"].toBool() ? latest :
+            (!installed ? QString("Not installed") : current == "unknown" ? QString("Installed: not recorded") :
+            "Installed " + current) + QString::fromUtf8(" · ") + latest;
+        if (!m_communityChecked.contains(a.packageId)) unchecked << row;
+        else if (row["incomplete"].toBool()) {
+            row["note"] = m_communityRepairable.contains(a.packageId) ? "Repair needed" : "Incomplete"; attention << row; }
+        else if (updateAvailable(a)) updates << row;
+        else if (installed) installedRows << row;
+        else {
+            row["note"] = a.state != "installable" ? "Source only" : blocked ? "Setup required" : "";
+            available << row;
+        }
+    }
+    const QVariantList groups[] = { attention, updates, installedRows, available, unchecked };
+    const char *titles[] = { "Needs attention", "Updates available", "Installed", "Available", "Checking this phone" };
+    for (int i = 0; i < 5; ++i) {
+        if (groups[i].isEmpty()) continue;
+        QVariantMap section;
+        section["type"] = "section"; section["title"] = titles[i];
+        section["count"] = QString::number(groups[i].size());
+        m_model.append(QVariant(section));
+        foreach (QVariant row, groups[i]) m_model.append(row);
     }
     emit changed();
 }
 void ApplicationUI::fail(const QString &message) {
-    m_timeout.stop();
-    m_fetching = false;
     m_applicationReview = false; m_applicationDigest.clear();
-    if (m_fetch.state() != QProcess::NotRunning) { m_fetch.kill(); m_fetch.waitForFinished(3000); }
     if (m_communityDownload.state() != QProcess::NotRunning) { m_communityDownload.kill(); m_communityDownload.waitForFinished(3000); }
-    m_communityFile.close(); m_communityReview = false; m_communityRemoving = false;
-    m_download.close(); m_error = message; m_status = "BCM needs attention"; m_busy = false; m_progress = 0;
-    m_updatePlan.clear(); m_planApproval.clear();
-    if (!m_installing) cleanupDownloads();
-    m_installing = false;
-    if (!m_ready) {
-        foreach (Package p, m_catalog.packages) if (!m_inventory.contains(p.name)) {
-            QVariantMap row;
-            row["state"] = "unavailable";
-            row["installedVersion"] = "Not checked";
-            row["status"] = "Installed state unavailable";
-            row["canInstall"] = false;
-            m_inventory.insert(p.name, row);
-        }
-        updateModel();
-    }
+    m_communityFile.close(); m_communityReview = false; m_communityRemoving = false; m_previewOnly = false;
+    m_error = message; m_status = "BCM needs attention"; m_busy = false; m_progress = 0;
+    m_updatePlan.clear(); m_planApproval.clear(); m_reviewRows.clear(); m_restoreApproval.clear();
+    cleanupDownloads();
     emit changed();
     m_startup.finish();
-}
-void ApplicationUI::fetch(const QString &url, qint64 maximum) {
-    require(httpsUrl(url), "Only HTTPS package downloads are supported.");
-    m_body.clear(); m_received = 0; m_limit = maximum;
-    m_fetching = true; m_timeout.start(60000);
-    m_fetch.setProcessEnvironment(telemetryEnvironment());
-    m_fetch.start(QCoreApplication::applicationDirPath() + "/bcm-fetch", QStringList() << url << QString::number(maximum));
-}
-void ApplicationUI::check() {
-    if (m_busy) return;
-    m_ready = false; m_recoveryAvailable = false; m_error.clear(); m_busy = true; m_index = -1; m_inventory.clear(); m_inventoryAt = 0;
-    m_status = "Checking available packages..."; m_progress = 0; updateModel();
-    try { fetch(QString::fromLatin1(CatalogURL), 1024 * 1024); } catch (const Failure &f) { fail(f.message); }
 }
 void ApplicationUI::refreshCommunity() {
     if (m_communityBusy || m_communityFetch.state() != QProcess::NotRunning) return;
@@ -243,20 +275,15 @@ void ApplicationUI::communityFinished(int code, QProcess::ExitStatus state) {
         QList<RegistryAddon> addons = parseRegistry(m_communityBody);
         QFile cache(QDir::homePath() + "/bcm-registry.json");
         if (cache.open(QIODevice::WriteOnly)) cache.write(m_communityBody);
-        m_communityAddons = addons; m_communityModel.clear();
-        foreach (RegistryAddon a, addons) {
-            QVariantMap row; row["id"] = a.id; row["title"] = a.name;
-            row["description"] = a.summary; row["version"] = a.version;
-            row["state"] = a.state;
-            QString localIcon = "assets/packages/" + a.id + ".png";
-            row["icon"] = QFileInfo(QCoreApplication::applicationDirPath() + "/" + localIcon).isFile()
-                ? "asset:///packages/" + a.id + ".png" : "asset:///packages/package.png";
-            m_communityModel.append(QVariant(row));
-        }
+        m_communityAddons = addons;
         m_communityStatus = QString::number(addons.size()) + " community add-ons";
+        m_communityChecked.clear();
+        m_communityStatusIds.clear();
         updateModel();
         QStringList ids; foreach (RegistryAddon a, addons) ids << a.packageId;
+        if (!ids.contains("neo-bridge")) ids << "neo-bridge";
         if (!ids.isEmpty() && m_root.state() == QProcess::NotRunning) {
+            m_communityStatusIds = QSet<QString>::fromList(ids);
             try { startRoot("--status-community", QString(), ids); }
             catch (const Failure &f) { m_communityStatus += ". Installed state unavailable: " + f.message; }
         }
@@ -275,7 +302,19 @@ void ApplicationUI::selectCommunity(const QString &id) {
         row["requires"] = a.requires.join(", "); row["license"] = a.license;
         row["risk"] = a.risk; row["state"] = a.state;
         row["installed"] = m_communityInstalled.contains(a.packageId);
+        row["incomplete"] = m_communityIncomplete.contains(a.packageId);
         row["installedVersion"] = m_communityInstalled.value(a.packageId);
+        row["installStatus"] = !m_communityChecked.contains(a.packageId) ? "Not checked" :
+            row["incomplete"].toBool() ? "Incomplete" : row["installed"].toBool() ? "Installed" : "Not installed";
+        QList<RegistryAddon> queue;
+        bool blocked;
+        QVariantList planRows;
+        communityPlan(a.id, &queue, &blocked, &planRows);
+        row["planRows"] = planRows;
+        row["actionTitle"] = blocked ? "Review requirements" : row["incomplete"].toBool() ? "Repair" :
+            updateAvailable(a) ? "Update" : row["installed"].toBool() ? "Check and repair" : "Review install";
+        row["canApply"] = a.state == "installable" && (blocked || !queue.isEmpty());
+        row["blocked"] = blocked;
         row["icon"] = QFileInfo(QCoreApplication::applicationDirPath() + "/assets/packages/" + a.id + ".png").isFile()
             ? "asset:///packages/" + a.id + ".png" : "asset:///packages/package.png";
         m_selectedCommunity = row; emit changed(); return;
@@ -283,37 +322,97 @@ void ApplicationUI::selectCommunity(const QString &id) {
 }
 void ApplicationUI::installCommunity(const QString &id) {
     if (m_busy || m_communityBusy) return;
-    foreach (RegistryAddon addon, m_communityAddons) if (addon.id == id && addon.state == "installable" && !m_communityInstalled.contains(addon.packageId)) {
+    foreach (RegistryAddon addon, m_communityAddons) if (addon.id == id && addon.state == "installable") {
         try {
+            QList<RegistryAddon> queue;
+            bool blocked;
+            QVariantList rows;
+            const QStringList plan = communityPlan(id, &queue, &blocked, &rows);
+            if (blocked) {
+                m_reviewRows = rows; m_previewOnly = true;
+                m_updatePlan = "Installation is blocked. Review the requirements below.";
+                m_log += "Preflight blocked " + addon.name + ":\n" + plan.join("\n") + "\n";
+                emit changed(); emit reviewReady(); return;
+            }
+            require(!queue.isEmpty() && queue.last().id == id, "A newer version is already installed.");
             prepareStage();
-            m_pendingCommunity = addon;
-            m_communityReceivedBytes = 0;
-            m_communityFile.setFileName(m_downloadDirectory + "/community.zip");
-            require(m_communityFile.open(QIODevice::WriteOnly | QIODevice::Truncate), "Cannot save the add-on ZIP.");
-            m_busy = true; m_error.clear(); m_status = "Downloading " + addon.name + "..."; m_progress = 0; emit changed();
-            m_communityDownload.start(QCoreApplication::applicationDirPath() + "/bcm-fetch",
-                QStringList() << addon.artifactUrl << QString::number(addon.artifactSize));
+            m_reviewRows = rows;
+            m_communityQueue = queue; m_communityIndex = 0;
+            m_busy = true; m_error.clear(); m_progress = 0;
+            downloadCommunityPackage();
         } catch (const Failure &f) { fail(f.message); }
         return;
     }
 }
-void ApplicationUI::uninstallCommunity(const QString &id) {
-    if (m_busy || !m_communityInstalled.contains(id)) return;
-    foreach (RegistryAddon addon, m_communityAddons) if (addon.packageId == id) {
-        m_pendingCommunity = addon; m_communityRemoving = true; m_communityReview = true; m_busy = true; m_progress = 0;
-        m_error.clear();
-        m_updatePlan = "Remove " + addon.name + " from this handset?\n\nThe add-on will be preserved in a root backup. Restart the handset after removal to restore the stock camera behavior.";
-        m_status = "Review add-on removal."; emit changed(); emit reviewReady(); return;
+void ApplicationUI::downloadCommunityPackage() {
+    m_pendingCommunity = m_communityQueue.at(m_communityIndex);
+    m_communityReceivedBytes = 0;
+    const QString path = m_downloadDirectory + "/queued-" + m_pendingCommunity.id + ".zip";
+    if (QFileInfo(path).isFile()) {
+        require(fileHash(path) == m_pendingCommunity.artifactSha256.toLatin1(), "Local add-on checksum mismatch.");
+        require(m_communityIndex + 1 == m_communityQueue.size(), "The local add-on must follow its dependencies.");
+        reviewCommunityQueue();
+        return;
     }
+    m_communityFile.setFileName(path);
+    require(m_communityFile.open(QIODevice::WriteOnly | QIODevice::Truncate), "Cannot save the add-on ZIP.");
+    m_status = "Downloading " + m_pendingCommunity.name + "..."; emit changed();
+    m_communityDownload.start(QCoreApplication::applicationDirPath() + "/bcm-fetch",
+        QStringList() << m_pendingCommunity.releaseUrl << QString::number(m_pendingCommunity.artifactSize));
+}
+void ApplicationUI::applyCommunityPackage() {
+    if (!m_communityQueue.isEmpty()) {
+        m_pendingCommunity = m_communityQueue.at(m_communityIndex);
+        require(QFile::rename(m_downloadDirectory + "/queued-" + m_pendingCommunity.id + ".zip",
+            m_downloadDirectory + "/community.zip"), "Cannot stage the next add-on.");
+    }
+    QStringList arguments;
+    arguments << m_pendingCommunity.packageId << m_pendingCommunity.version << m_pendingCommunity.artifactSha256;
+    if (needsPreparedBridge(m_pendingCommunity)) arguments << "neo-bridge";
+    foreach (RegistryAddon addon, m_communityAddons) {
+        if (m_pendingCommunity.packageDependencies.contains(addon.id)) arguments << addon.packageId;
+    }
+    m_communityAction = m_communityIncomplete.contains(m_pendingCommunity.packageId) ? "repaired" :
+        !m_communityInstalled.contains(m_pendingCommunity.packageId) ? "installed" :
+        updateAvailable(m_pendingCommunity) ? "updated" : "checked";
+    m_status = QString(m_communityAction == "repaired" ? "Repairing " : m_communityAction == "updated" ? "Updating " :
+        m_communityAction == "checked" ? "Checking " : "Installing ") + m_pendingCommunity.name + ". Keep BC Manager open."; emit changed();
+    startRoot("--install-community", m_downloadDirectory, arguments);
+}
+void ApplicationUI::uninstallCommunity(const QString &id) {
+    if (m_busy || m_root.state() != QProcess::NotRunning || !m_communityInstalled.contains(id)) return;
+    foreach (RegistryAddon addon, m_communityAddons) if (addon.packageId == id) {
+        try {
+            QStringList dependents;
+            foreach (RegistryAddon candidate, m_communityAddons) {
+                if (!m_communityInstalled.contains(candidate.packageId) || candidate.id == addon.id) continue;
+                foreach (RegistryAddon dependency, communityInstallOrder(m_communityAddons, candidate.id))
+                    if (dependency.id == addon.id) dependents << candidate.name;
+            }
+            require(dependents.isEmpty(), "Installed packages still require " + addon.name + ": " + dependents.join(", "));
+            m_pendingCommunity = addon; m_busy = true; m_error.clear(); m_progress = 0;
+            m_status = "Checking the original files before removal."; emit changed();
+            startRoot("--plan-remove-community", QString(), QStringList(id));
+        } catch (const Failure &f) { fail(f.message); }
+        return;
+    }
+}
+void ApplicationUI::recoverCommunityRestore() {
+    if (m_busy || !m_restoreRecovery) return;
+    try {
+        m_busy = true; m_error.clear(); m_status = "Recovering the interrupted restore."; emit changed();
+        startRoot("--recover-community-restore", QString());
+    } catch (const Failure &f) { fail(f.message); }
 }
 void ApplicationUI::communityDownloadReceived() {
     QByteArray chunk = m_communityDownload.readAllStandardOutput();
-    if (chunk.isEmpty() || !m_busy) return;
+    if (chunk.isEmpty() || !m_busy || m_communityQueue.isEmpty()) return;
     m_communityReceivedBytes += chunk.size();
     if (m_communityReceivedBytes > m_pendingCommunity.artifactSize || m_communityFile.write(chunk) != chunk.size()) {
         fail("The add-on download is oversized or could not be saved."); return;
     }
-    m_progress = float(m_communityReceivedBytes) / m_pendingCommunity.artifactSize; emit changed();
+    m_progress = (m_communityIndex + float(m_communityReceivedBytes) / m_pendingCommunity.artifactSize) / m_communityQueue.size();
+    emit changed();
 }
 void ApplicationUI::communityDownloadFinished(int code, QProcess::ExitStatus state) {
     if (!m_busy || m_pendingCommunity.id.isEmpty()) return;
@@ -325,60 +424,30 @@ void ApplicationUI::communityDownloadFinished(int code, QProcess::ExitStatus sta
         require(m_communityReceivedBytes == m_pendingCommunity.artifactSize && m_communityFile.flush(), "Incomplete add-on download.");
         m_communityFile.close();
         require(fileHash(m_communityFile.fileName()) == m_pendingCommunity.artifactSha256.toLatin1(), "Add-on checksum mismatch.");
-        m_communityReview = true;
-        m_updatePlan = "Install " + m_pendingCommunity.name + " " + m_pendingCommunity.version +
-            "\n\n" + m_pendingCommunity.summary + "\n\nCompatible firmware: " + m_pendingCommunity.firmware.join(", ") +
-            "\nDevices: " + m_pendingCommunity.devices.join(", ") + "\n\n" + m_pendingCommunity.risk;
-        m_status = "Review the add-on installation."; emit changed(); emit reviewReady();
-    } catch (const Failure &f) { fail(f.message); }
-}
-void ApplicationUI::received() {
-    if (!m_fetching) return;
-    QByteArray chunk = m_fetch.readAllStandardOutput(); m_received += chunk.size();
-    if (m_received > m_limit) { fail("The server returned more data than this release allows."); return; }
-    if (m_index < 0) m_body += chunk;
-    else if (m_download.write(chunk) != chunk.size()) { fail("The package could not be saved. Free storage and retry."); return; }
-    m_timeout.start(60000);
-    if (m_index >= 0) m_progress = (m_index + float(m_received) / m_limit) / m_downloadPackages.size();
-    emit changed();
-}
-void ApplicationUI::fetchError(QProcess::ProcessError) {
-    if (m_fetching) fail("The HTTPS downloader could not run. Reinstall BCM or retry the download.");
-}
-void ApplicationUI::finished(int code, QProcess::ExitStatus state) {
-    received(); if (!m_fetching) return;
-    m_fetching = false; m_timeout.stop();
-    bool ok = state == QProcess::NormalExit && code == 0;
-    QString detail = QString::fromUtf8(m_fetch.readAllStandardError()).trimmed().left(512);
-    if (!ok) {
-        fail("Could not reach the BCM service. Check your connection and phone date, then retry. " + detail);
-        return;
-    }
-    try {
-        if (m_index < 0) {
-            m_catalog = parseCatalog(m_body, readFile(QCoreApplication::applicationDirPath() + "/config/release-key.pem", 16384));
-            m_envelope = m_body; require(QDir().mkpath(m_catalogDirectory), "Cannot create the local catalog folder.");
-            writeFile(m_catalogDirectory + "/catalog.json", m_envelope);
-            updateModel(); m_status = "Checking installed package versions..."; emit changed();
-            startRoot("--status", m_catalogDirectory);
-        } else {
-            require(m_received == m_downloadPackages[m_index].size && m_download.flush(), "Incomplete package download. Retry the update.");
-            m_download.close();
-            require(fileHash(m_download.fileName()) == m_downloadPackages[m_index].sha256.toLatin1(), "Package checksum mismatch. The download was discarded.");
-            ++m_index; nextPackage();
+        if (++m_communityIndex < m_communityQueue.size()) {
+            downloadCommunityPackage();
+            return;
         }
+        reviewCommunityQueue();
     } catch (const Failure &f) { fail(f.message); }
 }
-void ApplicationUI::requestTimedOut() { fail("The download stopped responding. Check your connection and retry."); }
-void ApplicationUI::install() {
-    if (!canInstall()) return;
-    QStringList selection;
-    foreach (Package p, m_catalog.packages) if (m_inventory.value(p.name).value("canInstall").toBool()) selection << p.name;
-    startInstall(selection);
-}
-void ApplicationUI::installPackage(const QString &name) {
-    if (m_busy || !m_ready || !m_inventory.value(name).value("canInstall").toBool()) return;
-    startInstall(QStringList() << name);
+void ApplicationUI::reviewCommunityQueue() {
+    m_communityIndex = 0;
+    m_communityReview = true;
+    int step = 0;
+    foreach (RegistryAddon addon, m_communityQueue) {
+        for (int i = 0; i < m_reviewRows.size(); ++i) {
+            QVariantMap row = m_reviewRows.at(i).toMap();
+            if (row.value("packageId").toString() != addon.packageId) continue;
+            row["title"] = QString::number(++step) + ". " + addon.name;
+            row["detail"] = addon.risk + "\nFirmware: " + addon.firmware.join(", ") + "\nDevices: " + addon.devices.join(", ");
+            m_reviewRows.replace(i, row);
+            break;
+        }
+    }
+    require(step == m_communityQueue.size(), "The displayed plan does not match the install queue.");
+    m_updatePlan = "Required packages are installed first. A failed package stops the remaining installs.";
+    m_status = "Review the installation plan."; emit changed(); emit reviewReady();
 }
 void ApplicationUI::reviewApplicationBAR(const QString &path) {
     if (m_busy || path.isEmpty()) return;
@@ -426,7 +495,24 @@ void ApplicationUI::reviewPatchZIP(const QString &path) {
             addon = known;
             require(addon.version == version && addon.artifactSha256 == QString::fromLatin1(fileHash(staged)),
                 "The selected ZIP differs from the registry release. Use the matching version or its registry download.");
-            break;
+            QList<RegistryAddon> queue;
+            bool blocked;
+            QVariantList rows;
+            const QStringList plan = communityPlan(addon.id, &queue, &blocked, &rows);
+            if (blocked) {
+                cleanupDownloads();
+                m_reviewRows = rows; m_previewOnly = true;
+                m_updatePlan = "Installation is blocked. Review the requirements below.";
+                m_log += "Preflight blocked " + addon.name + ":\n" + plan.join("\n") + "\n";
+                emit changed(); emit reviewReady(); return;
+            }
+            require(!queue.isEmpty() && queue.last().id == addon.id, "The selected patch is already installed.");
+            require(QFile::rename(staged, m_downloadDirectory + "/queued-" + addon.id + ".zip"), "Cannot stage the local add-on.");
+            m_communityQueue = queue; m_communityIndex = 0;
+            m_reviewRows = rows;
+            m_busy = true; m_error.clear(); m_progress = 0;
+            downloadCommunityPackage();
+            return;
         }
         m_pendingCommunity = addon; m_communityReview = true; m_communityRemoving = false;
         m_busy = true; m_error.clear(); m_progress = 0;
@@ -453,7 +539,7 @@ void ApplicationUI::reviewPrivateBridge(const QString &bar, const QString &unloc
         key.fill('\0');
         stagedKey.close();
         require(written, "Cannot stage the bridge unlock file.");
-        m_selection.clear(); m_busy = true; m_error.clear(); m_log.clear();
+        m_busy = true; m_error.clear(); m_log.clear();
         m_status = "Checking the private Neo-bridge BAR..."; emit changed();
         startRoot("--plan-bridge", m_downloadDirectory);
     } catch (const Failure &f) { fail(f.message); }
@@ -462,35 +548,6 @@ void ApplicationUI::prepareStage() {
     cleanupDownloads();
     m_downloadDirectory = QDir::homePath() + "/bcm-download-" + QUuid::createUuid().toString().remove('{').remove('}');
     require(QDir().mkdir(m_downloadDirectory), "Cannot create package staging folder.");
-}
-void ApplicationUI::startInstall(const QStringList &selection) {
-    try {
-        m_catalog = parseCatalog(m_envelope, readFile(QCoreApplication::applicationDirPath() + "/config/release-key.pem", 16384));
-        m_selection = selection;
-        m_downloadPackages = selection.isEmpty() ? QList<Package>() : selectPackages(m_catalog, selection);
-        qint64 bytes = 0;
-        foreach (Package p, m_downloadPackages) {
-            QString blocked = m_inventory.value(p.name).value("blockedAddon").toString();
-            require(blocked.isEmpty(), "The initial private " + blocked + " setup is required before updating this package."); bytes += p.size;
-        }
-        struct statvfs space;
-        require(statvfs(QDir::homePath().toLocal8Bit().constData(), &space) == 0 &&
-            qint64(space.f_bavail) * space.f_frsize > bytes * 4 + 512LL * 1024 * 1024, "Free more phone storage before installing these packages.");
-        prepareStage();
-        writeFile(m_downloadDirectory + "/catalog.json", m_envelope);
-        m_index = 0; m_busy = true; m_error.clear(); m_log.clear();
-        nextPackage();
-    } catch (const Failure &f) { fail(f.message); }
-}
-void ApplicationUI::nextPackage() {
-    if (m_index < m_downloadPackages.size()) {
-        Package p = m_downloadPackages[m_index]; m_status = "Downloading " + p.title + " " + p.version + "...";
-        m_download.setFileName(m_downloadDirectory + "/" + p.name + ".zip");
-        require(m_download.open(QIODevice::WriteOnly | QIODevice::Truncate), "Cannot save package download.");
-        emit changed(); fetch(p.url, p.size); return;
-    }
-    m_status = "Checking the update plan..."; m_progress = 1; emit changed();
-    startRoot("--plan", m_downloadDirectory, m_selection);
 }
 void ApplicationUI::startRoot(const QString &mode, const QString &directory, const QStringList &arguments) {
     QString worker = "/var/addons/bcm-manager/init/bcm-worker";
@@ -528,69 +585,24 @@ void ApplicationUI::startRootCommand(const QString &helper, const QString &comma
 }
 void ApplicationUI::rootOutput() {
     QString output = QString::fromUtf8(m_root.readAllStandardOutput()); m_rootText += output;
-    if (m_rootMode == "--install" || m_rootMode == "--recover" || m_rootMode == "--install-bar" || m_rootMode == "--install-community" || m_rootMode == "--uninstall-community" || m_rootMode == "--bootstrap") m_log += output;
+    if (m_rootMode == "--install-bar" || m_rootMode == "--install-community" || m_rootMode == "--uninstall-community" || m_rootMode == "--recover-community-restore" || m_rootMode == "--bootstrap") m_log += output;
     if (m_log.size() > 65536) m_log = m_log.right(65536); emit changed();
 }
 void ApplicationUI::rootError(QProcess::ProcessError) {
     if (m_root.state() == QProcess::NotRunning && m_busy) fail("AutoRoot could not complete the package request. Retry, or inspect the installation log.");
 }
-void ApplicationUI::readInventory() {
-    QMap<QString, QVariantMap> inventory;
-    const QStringList lines = m_rootText.split('\n');
-    bool blocked = lines.contains("BCM_STATUS_BLOCKED recovery");
-    foreach (QString line, lines) {
-        if (!line.startsWith("BCM_PACKAGE ")) continue;
-        QStringList fields = line.split(' ');
-        require(fields.size() == 5 && safeName(fields[1]) && !inventory.contains(fields[1]), "Invalid installed-package response.");
-        require(fields[2] == "installed" || fields[2] == "different" || fields[2] == "absent", "Invalid installed-package state.");
-        require(fields[3] == "-" || safeName(fields[3]), "Invalid installed version.");
-        QString addon = fields[4] == "-" ? QString() : fields[4]; require(addon.isEmpty() || safeName(addon), "Invalid required addon.");
-        QVariantMap row; row["state"] = fields[2]; row["blockedAddon"] = addon;
-        row["installedVersion"] = fields[2] == "absent" ? "Not installed" : fields[3] == "-" ? "Version unknown" : fields[3];
-        row["status"] = blocked ? "Recovery required" : !addon.isEmpty() ? "Requires " + addon + " setup" : fields[2] == "installed" ? "Up to date" : fields[2] == "absent" ? "Available to install" : "Update available";
-        row["actionTitle"] = fields[2] == "absent" ? "Review install" : "Review update";
-        row["canInstall"] = !blocked && addon.isEmpty() && fields[2] != "installed"; inventory.insert(fields[1], row);
-    }
-    require(inventory.size() == m_catalog.packages.size() && lines.contains("BCM_STATUS_OK " + QString::number(m_catalog.packages.size())), "Incomplete installed-package inventory.");
-    foreach (Package p, m_catalog.packages) require(inventory.contains(p.name), "Inventory does not match the signed catalog.");
-    m_inventory = inventory; m_ready = !blocked; m_busy = false;
-    m_recoveryAvailable = blocked && lines.contains("BCM_STATUS_CAN_RECOVER");
-    m_inventoryAt = QDateTime::currentDateTimeUtc().toTime_t(); reportInventory();
-    if (blocked) m_error = m_recoveryAvailable ? "Use Finish interrupted update to verify installed packages and finish recording the update." :
-        "A previous update was interrupted. Preserve its rollback backup and recover it before installing more packages.";
-    m_status = blocked ? "Recovery required" : "Package versions checked. Tap a package to review an install or update."; updateModel();
-    m_startup.finish();
-}
-void ApplicationUI::readPlan() {
-    QStringList summary;
-    QString approval;
-    const QStringList lines = m_rootText.split('\n');
-    foreach (QString line, lines) {
-        if (line.startsWith("BCM_PLAN ")) {
-            QStringList fields = line.split(' ');
-            require(approval.isEmpty() && fields.size() == 3 && summary.size() < m_downloadPackages.size(),
-                "Invalid update plan.");
-            const Package &p = m_downloadPackages.at(summary.size());
-            require(fields[1] == p.name, "Update plan does not match the signed package selection.");
-            QString action = fields[2] == "keep" ? "Keep" : fields[2] == "install" ? "Install" :
-                fields[2] == "update" ? "Update" : fields[2] == "migrate" ? "Migrate Patch 2" : QString();
-            require(!action.isEmpty(), "Invalid update plan action.");
-            summary << action + "  " + p.title + " " + p.version;
-        } else if (line.startsWith("BCM_PLAN_OK ")) {
-            require(approval.isEmpty() && QRegExp("[0-9a-f]{64}").exactMatch(line.mid(12)), "Invalid update plan approval.");
-            approval = line.mid(12);
-        }
-    }
-    require(!approval.isEmpty() && !summary.isEmpty() && summary.size() == m_downloadPackages.size(), "Incomplete update plan.");
-    m_planApproval = approval;
-    m_updatePlan = summary.join("\n");
-    m_status = "Review the update plan.";
-    emit changed();
-    emit reviewReady();
-}
 void ApplicationUI::finishReview(bool approved) {
+    m_reviewRows.clear();
+    if (m_previewOnly) {
+        m_previewOnly = false;
+        m_updatePlan.clear();
+        emit changed();
+        return;
+    }
     if (m_communityReview) {
         const bool removing = m_communityRemoving;
+        const QString restoreApproval = m_restoreApproval;
+        m_restoreApproval.clear();
         m_communityReview = false; m_communityRemoving = false; m_updatePlan.clear();
         if (!approved) {
             cleanupDownloads(); m_pendingCommunity = RegistryAddon(); m_busy = false;
@@ -598,9 +610,8 @@ void ApplicationUI::finishReview(bool approved) {
         }
         try {
             m_status = (removing ? "Removing " : "Installing ") + m_pendingCommunity.name + ". Keep BC Manager open."; emit changed();
-            if (removing) startRoot("--uninstall-community", QString(), QStringList() << m_pendingCommunity.packageId);
-            else startRoot("--install-community", m_downloadDirectory,
-                QStringList() << m_pendingCommunity.packageId << m_pendingCommunity.version << m_pendingCommunity.artifactSha256);
+            if (removing) startRoot("--uninstall-community", QString(), QStringList() << m_pendingCommunity.packageId << restoreApproval);
+            else applyCommunityPackage();
         } catch (const Failure &f) { fail(f.message); }
         return;
     }
@@ -631,16 +642,8 @@ void ApplicationUI::finishReview(bool approved) {
     }
     try {
         m_status = "Checking and installing packages. Keep BC Manager open.";
-        m_installing = true; emit changed();
-        const QString mode = m_rootMode == "--plan-bridge" ? "--install-bridge" : "--install";
-        startRoot(mode, m_downloadDirectory, QStringList(approval) + m_selection);
-    } catch (const Failure &f) { fail(f.message); }
-}
-void ApplicationUI::recoverUpdate() {
-    if (!canRecover()) return;
-    try {
-        m_busy = true; m_error.clear(); m_status = "Verifying the interrupted update..."; emit changed();
-        startRoot("--recover", QString());
+        emit changed();
+        startRoot("--install-bridge", m_downloadDirectory, QStringList(approval));
     } catch (const Failure &f) { fail(f.message); }
 }
 void ApplicationUI::rootFinished(int code, QProcess::ExitStatus state) {
@@ -648,6 +651,12 @@ void ApplicationUI::rootFinished(int code, QProcess::ExitStatus state) {
     int errorAt = m_rootText.lastIndexOf("BCM_ERROR ");
     if (state != QProcess::NormalExit || code != 0 || errorAt >= 0 ||
         (m_rootMode == "--bootstrap" && (m_rootText.contains("Error:") || m_rootText.contains("Warning:")))) {
+        if (m_rootMode == "--plan-remove-community" && errorAt >= 0) {
+            m_busy = false; m_previewOnly = true; m_reviewRows.clear();
+            m_updatePlan = m_rootText.mid(errorAt + 10).trimmed();
+            m_log += "Restore blocked: " + m_updatePlan + "\n";
+            m_status = "Restore blocked."; emit changed(); emit reviewReady(); return;
+        }
         if (m_rootMode == "--install-bridge" || m_rootMode == "--install-community") cleanupDownloads();
         m_log += m_rootText.right(65536);
         fail(errorAt >= 0 ? m_rootText.mid(errorAt + 10).trimmed() :
@@ -665,31 +674,88 @@ void ApplicationUI::rootFinished(int code, QProcess::ExitStatus state) {
             return;
         }
         if (m_rootMode == "--status-community") {
-            m_communityInstalled.clear();
+            m_restoreRecovery = m_rootText.split('\n').contains("BCM_COMMUNITY_RESTORE_PENDING");
+            QMap<QString, QString> installed;
+            QSet<QString> checked, incomplete, repairable;
             foreach (QString line, m_rootText.split('\n')) if (line.startsWith("BCM_COMMUNITY_STATUS ")) {
                 QStringList parts = line.split(' ');
-                require(parts.size() == 3 && safeName(parts[1]) && (parts[2] == "-" || safeName(parts[2])), "Invalid add-on status.");
-                if (parts[2] != "-") m_communityInstalled.insert(parts[1], parts[2]);
+                require(parts.size() == 3 && safeName(parts[1]) && (parts[2] == "-" || parts[2] == "!" || parts[2] == "!r" || safeName(parts[2])), "Invalid add-on status.");
+                require(m_communityStatusIds.contains(parts[1]) && !checked.contains(parts[1]), "Unexpected add-on status.");
+                checked.insert(parts[1]);
+                if (parts[2].startsWith('!')) incomplete.insert(parts[1]);
+                if (parts[2] == "!r") repairable.insert(parts[1]);
+                if (parts[2].startsWith('!')) continue;
+                if (parts[2] != "-") installed.insert(parts[1], parts[2]);
             }
+            require(checked == m_communityStatusIds, "The handset did not report every requested add-on status.");
+            m_communityInstalled = installed;
+            m_communityIncomplete = incomplete; m_communityRepairable = repairable;
+            m_communityChecked = checked;
+            if (m_selectedCommunity.contains("id")) selectCommunity(m_selectedCommunity.value("id").toString());
             updateModel(); return;
+        }
+        if (m_rootMode == "--plan-remove-community") {
+            QString version, approval;
+            QVariantList rows;
+            foreach (QString line, m_rootText.split('\n')) {
+                if (line.startsWith("BCM_RESTORE_VERSION ")) version = line.mid(20);
+                else if (line.startsWith("BCM_RESTORE_PLAN ")) approval = line.mid(17);
+                else if (line.startsWith("BCM_RESTORE_PATH ")) {
+                    const QString path = line.mid(17);
+                    require(QRegExp("/(base|apps|usr)(/[A-Za-z0-9_.+-]+)+").exactMatch(path) && QDir::cleanPath(path) == path,
+                        "Invalid restore path in handset response.");
+                    QVariantMap row;
+                    row["title"] = "Restore original file";
+                    row["detail"] = path;
+                    row["status"] = "Recorded";
+                    rows.append(row);
+                }
+            }
+            if (rows.isEmpty()) {
+                QVariantMap row;
+                row["title"] = "No system files to restore"; row["detail"] = "This patch does not replace any.";
+                row["status"] = "";
+                rows.append(row);
+            }
+            const QString restart = m_rootText.contains("BCM_RESTORE_RESTART") ? " Restart the phone afterwards." : "";
+            require(safeName(version) && QRegExp("[a-f0-9]{64}").exactMatch(approval), "Incomplete restore plan.");
+            m_restoreApproval = approval; m_reviewRows = rows; m_communityReview = true; m_communityRemoving = true;
+            m_updatePlan = "Remove " + m_pendingCommunity.name + " " + version +
+                " and verify the original files below. The package is kept as a rollback backup." + restart;
+            m_status = "Review restore plan."; emit changed(); emit reviewReady(); return;
+        }
+        if (m_rootMode == "--recover-community-restore") {
+            require(m_rootText.split('\n').contains("BCM_COMMUNITY_RESTORE_RECOVERED"), "The handset did not confirm restore recovery.");
+            m_restoreRecovery = false; m_busy = false; m_status = "Restore recovered."; emit changed();
+            refreshCommunity(); return;
         }
         if (m_rootMode == "--install-community") {
             require(m_rootText.split('\n').contains("BCM_COMMUNITY_OK " + m_pendingCommunity.packageId + " " + m_pendingCommunity.version),
                 "The handset did not confirm the add-on installation.");
             m_communityInstalled.insert(m_pendingCommunity.packageId, m_pendingCommunity.version);
-            if (m_selectedCommunity.value("id").toString() == m_pendingCommunity.id) m_selectedCommunity["installed"] = true;
+            m_communityIncomplete.remove(m_pendingCommunity.packageId); m_communityRepairable.remove(m_pendingCommunity.packageId);
+            const QString finished = m_rootText.contains("BCM_COMMUNITY_CURRENT ") ?
+                m_pendingCommunity.name + " is intact. Nothing was changed." :
+                m_pendingCommunity.name + " " + (m_communityAction == "checked" ? QString("repaired") : m_communityAction) + ".";
+            if (m_selectedCommunity.contains("id")) selectCommunity(m_selectedCommunity.value("id").toString());
+            if (!m_communityQueue.isEmpty() && ++m_communityIndex < m_communityQueue.size()) {
+                require(QFile::remove(m_downloadDirectory + "/community.zip"), "Cannot clear the completed add-on from staging.");
+                m_progress = float(m_communityIndex) / m_communityQueue.size();
+                updateModel();
+                applyCommunityPackage();
+                return;
+            }
             cleanupDownloads(); m_pendingCommunity = RegistryAddon(); m_busy = false; m_progress = 1; updateModel();
-            m_status = "Add-on installed."; emit changed(); return;
+            m_status = finished; emit changed(); return;
         }
         if (m_rootMode == "--uninstall-community") {
             require(m_rootText.split('\n').contains("BCM_COMMUNITY_REMOVED " + m_pendingCommunity.packageId),
                 "The handset did not confirm add-on removal.");
             m_communityInstalled.remove(m_pendingCommunity.packageId);
-            if (m_selectedCommunity.value("id").toString() == m_pendingCommunity.id) m_selectedCommunity["installed"] = false;
+            if (m_selectedCommunity.contains("id")) selectCommunity(m_selectedCommunity.value("id").toString());
             m_pendingCommunity = RegistryAddon(); m_busy = false; updateModel();
-            m_status = "Add-on removed. Restart the handset to restore stock camera behavior."; emit changed(); return;
+            m_status = "Uninstalled. Original files verified."; emit changed(); return;
         }
-        if (m_rootMode == "--status") { readInventory(); return; }
         if (m_rootMode == "--plan-bridge") {
             const QStringList lines = m_rootText.trimmed().split('\n');
             require(lines.size() == 2 && QRegExp("BCM_BRIDGE_OK [0-9a-f]{64}").exactMatch(lines[1]), "Invalid private bridge plan.");
@@ -705,11 +771,10 @@ void ApplicationUI::rootFinished(int code, QProcess::ExitStatus state) {
             const QStringList lines = m_rootText.split('\n');
             const bool restart = lines.contains("BCM_BRIDGE_APPLIED restart");
             require(restart || lines.contains("BCM_BRIDGE_APPLIED installed"), "The private bridge installation was not confirmed.");
-            m_installing = false; m_busy = false; m_ready = false; cleanupDownloads();
+            m_busy = false; cleanupDownloads();
             m_status = restart ? "Neo-bridge updated. Restart the handset, then tap Refresh." : "Neo-bridge installed. Tap Refresh.";
             m_updatePlan.clear(); emit changed(); return;
         }
-        if (m_rootMode == "--plan") { readPlan(); return; }
         if (m_rootMode == "--install-bar") {
             require(m_rootText.split('\n').contains("BCM_APPLICATION_OK"), "The handset did not confirm application installation.");
             cleanupDownloads();
@@ -718,54 +783,11 @@ void ApplicationUI::rootFinished(int code, QProcess::ExitStatus state) {
             emit changed();
             return;
         }
-        if (m_rootMode == "--recover") {
-            require(m_rootText.split('\n').contains("BCM_RECOVERY_OK"), "Recovery did not report verified completion.");
-            m_recoveryAvailable = false;
-            m_status = "Update recorded. Refreshing installed versions..."; emit changed();
-            startRoot("--status", m_catalogDirectory);
-            return;
-        }
-        require(m_rootText.split('\n').contains("BCM_SUCCESS " + QString::number(m_catalog.sequence)), "Installation did not report verified completion.");
-        m_installing = false; cleanupDownloads(); m_status = "Packages installed. Refreshing installed versions..."; emit changed();
-        startRoot("--status", m_catalogDirectory);
+        throw Failure("Unexpected package request.");
     } catch (const Failure &f) { fail(f.message); }
 }
-void ApplicationUI::cancelDownload() { if (canCancel()) fail("Download cancelled. You can retry when ready."); }
-QProcessEnvironment ApplicationUI::telemetryEnvironment() const {
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    bb::ApplicationInfo info; bb::device::HardwareInfo hardware;
-    environment.insert("BCM_META_APP_NAME", info.title());
-    environment.insert("BCM_META_APP_VERSION", m_appVersion);
-    QString pin = hardware.pin().trimmed().toUpper(); if (pin.startsWith("0X")) pin.remove(0,2);
-    if (QRegExp("[0-9A-F]{8}").exactMatch(pin)) environment.insert("BCM_META_DEVICE_PIN", pin);
-    QString model = hardware.modelName(); if (!model.isEmpty()) environment.insert("BCM_META_DEVICE_MODEL", model);
-    // Use the installed package's actual reverse-DNS application identity.
-    QFile manifest(QCoreApplication::applicationDirPath() + "/../META-INF/MANIFEST.MF");
-    if (manifest.open(QIODevice::ReadOnly) && manifest.size() < 65536) {
-        foreach (QByteArray line, manifest.readAll().split('\n')) if (line.startsWith("Package-Name: ")) {
-            QString id = QString::fromUtf8(line.mid(14)).trimmed();
-            if (safeName(id)) environment.insert("BCM_META_APP_ID", id);
-        }
-    }
-    if (m_inventoryAt > 0) {
-        QStringList packages;
-        foreach (Package p, m_catalog.packages) if (m_inventory.contains(p.name)) {
-            QVariantMap row = m_inventory.value(p.name); QString value = row.value("installedVersion").toString();
-            if (row.value("state") == "absent") value = "absent";
-            else if (!safeName(value)) value = "unknown";
-            packages << p.name + "=" + value;
-        }
-        environment.insert("BCM_META_PACKAGE_VERSIONS", packages.join(","));
-        environment.insert("BCM_META_INVENTORY_AT", QString::number(m_inventoryAt));
-    }
-    return environment;
-}
-void ApplicationUI::reportInventory() {
-    if (m_telemetry.state() != QProcess::NotRunning) return;
-    m_telemetry.setProcessEnvironment(telemetryEnvironment());
-    m_telemetry.start(QCoreApplication::applicationDirPath() + "/bcm-fetch", QStringList() << "--report");
-}
 void ApplicationUI::cleanupDownloads() {
+    m_communityQueue.clear(); m_communityIndex = 0;
     if (m_downloadDirectory.isEmpty()) return;
     QDir directory(m_downloadDirectory); bool clean = true;
     foreach (QString file, directory.entryList(QDir::Files | QDir::NoDotAndDotDot)) if (!directory.remove(file)) clean = false;

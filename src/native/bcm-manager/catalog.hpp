@@ -27,12 +27,13 @@ struct Failure {
 struct RegistryAddon {
     QString id, name, summary, author, maintainer, source, support, sourceRelease, icon;
     QString packageId, version, platform, license, risk, state;
-    QString artifactUrl, artifactSha256;
+    QString releaseUrl, artifactSha256;
     qint64 artifactSize;
-    QStringList firmware, devices, requires;
+    QStringList firmware, devices, requires, packageDependencies;
     RegistryAddon() : artifactSize(0) {}
 };
 QList<RegistryAddon> parseRegistry(const QByteArray &json);
+QList<RegistryAddon> communityInstallOrder(const QList<RegistryAddon> &addons, const QString &selected);
 void require(bool condition, const QString &message);
 QByteArray readFile(const QString &path, qint64 limit);
 void writeFile(const QString &path, const QByteArray &data);
@@ -50,6 +51,7 @@ void validateProof(const QString &proof, const QString &id);
 typedef QMap<QString, QByteArray> Entries;
 Entries prepareReuse(const Entries &incoming, const Entries &installed, QStringList *suspended);
 Entries readArchive(const QString &path, QString *id, QMap<QString, int> *modes = 0);
+Entries readBarMembers(const QByteArray &bar, const QStringList &names);
 Entries readPrivateBridgeArchive(const QByteArray &bytes, QString *id, QMap<QString, int> *modes, bool initialInstall);
 Entries readPrivateBridgeBAR(const QString &path);
 QMap<QString, QString> bridgeIdentityFiles(const QByteArray &configuration);

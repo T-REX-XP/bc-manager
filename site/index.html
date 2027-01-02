@@ -101,8 +101,8 @@
       for (const value of [a.version, (a.devices || []).join(', '), (a.firmware || []).join(', '), 'by ' + a.author]) meta.append(node('span', value));
       content.append(meta);
       const actions = node('div', ''); actions.className = 'actions';
-      if (a.state === 'installable' && a.artifact?.url) {
-        const download = link('Download ZIP', a.artifact.url); if (download) actions.append(download);
+      if (a.state === 'installable' && a.artifact?.releaseUrl) {
+        const download = link('Download ZIP', a.artifact.releaseUrl); if (download) actions.append(download);
       }
       for (const [label, url] of [['Source', a.source], ['Release', a.sourceRelease], ['Support', a.support]]) {
         const anchor = link(label, url); if (anchor) actions.append(anchor);

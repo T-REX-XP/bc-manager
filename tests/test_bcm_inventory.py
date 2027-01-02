@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -14,6 +15,14 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = os.environ.get('BCM_WORKER_FIXTURE')
+
+
+def known_release(name, version):
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import patch_releases as patches
+    return patches.fetch(next(r for r in patches.releases() if (r['id'], r['version']) == (name, version)))
+
+
 ISOLATED = bool(WORKER and os.environ.get('BCM_ISOLATED_ROOT_TESTS') == '1' and Path('/.dockerenv').is_file() and os.geteuid() == 0)
 
 
@@ -46,6 +55,167 @@ class BcmInventoryTests(unittest.TestCase):
         file = self.root / 'crc-input'; file.write_bytes(content)
         crc, size = subprocess.check_output(['cksum', str(file)], text=True).split()[:2]
         return f'f:/var/addons/{package_id}/data/{filename}:{crc}:{size}'
+
+    def test_community_status_requires_patched_bytes_and_live_mapping(self):
+        data = self.addon / 'data'
+        data.mkdir(parents=True)
+        (self.addon / 'MANIFEST').write_text('Package-Id: bcm-status-test\nPackage-Version: 2.0.0\n')
+        target = self.root / 'runtime'
+        output = data / 'runtime'
+        (data / 'patch').write_text(f'{target}\n0x0: 0x41 0x42\n')
+        (data / 'links').write_text(f'ln:runtime:{target}\n')
+
+        def status():
+            return subprocess.check_output([WORKER, '--status-community', self.addon.name], text=True).strip()
+
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS bcm-status-test !r')
+        output.write_bytes(b'A')
+        target.symlink_to(output)
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS bcm-status-test !r')
+        output.write_bytes(b'B')
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS bcm-status-test 2.0.0')
+        target.unlink()
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS bcm-status-test !r')
+
+    def test_community_status_names_a_known_release_without_recorded_version(self):
+        addon = Path('/var/addons/uds_register')
+        self.assertFalse(addon.exists())
+        self.addCleanup(lambda: shutil.rmtree(addon, ignore_errors=True))
+        with zipfile.ZipFile(known_release('uds-register', '2026.12.25.0')) as archive:
+            names = [name for name in archive.namelist() if name.startswith(('init/', 'data/')) and not name.endswith('/')]
+            for name in names:
+                (addon / name).parent.mkdir(parents=True, exist_ok=True)
+                (addon / name).write_bytes(archive.read(name))
+        (addon / 'MANIFEST').write_text('Package-Id: uds_register\nPackage-Type: data\n')
+
+        def status():
+            return subprocess.check_output([WORKER, '--status-community', addon.name], text=True).strip()
+
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS uds_register 2026.12.25.0')
+        changed = next(addon / name for name in names if (addon / name).stat().st_size and not name.endswith('/links'))
+        original = changed.read_bytes()
+        changed.write_bytes(original + b'x')
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS uds_register unknown')
+        changed.unlink()
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS uds_register unknown')
+        changed.write_bytes(original)
+        (addon / 'MANIFEST').write_text('Package-Id: uds_register\nPackage-Version: 9.9.9.9\n')
+        self.assertEqual(status(), 'BCM_COMMUNITY_STATUS uds_register 9.9.9.9')
+
+    def test_community_status_accepts_pps_attribute_reordering(self):
+        data = self.addon / 'data'
+        data.mkdir(parents=True)
+        (self.addon / 'MANIFEST').write_text('Package-Id: bcm-status-test\nPackage-Version: 2.0.0\n')
+        target = Path('/pps/bcm-status-test/metars')
+        target.parent.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, target.parent)
+        (data / 'metars').write_text('@metars\nservice_enabled:b:true\nrequest_radius:n:100\n')
+        (data / 'links').write_text(f'cp:metars:{target}\n')
+        target.write_text('@metars\nrequest_radius:n:100\nservice_enabled:b:true\n')
+        command = [WORKER, '--status-community', self.addon.name]
+        self.assertIn('bcm-status-test 2.0.0', subprocess.check_output(command, text=True))
+        target.write_text('@metars\nrequest_radius:n:100\nservice_enabled:b:false\n')
+        self.assertIn('bcm-status-test !', subprocess.check_output(command, text=True))
+
+    def test_community_install_blocks_missing_prerequisite_before_staging(self):
+        self.installer_for_plan()
+        status = subprocess.check_output([WORKER, '--status-community', 'neo-bridge'], text=True)
+        self.assertIn('BCM_COMMUNITY_STATUS neo-bridge -', status)
+        result = self.run_worker('--install-community', self.addon.name, '2.0.0', 'a' * 64, 'neo-bridge')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('requires a configured Neo Bridge', result.stdout)
+        self.assertFalse(self.addon.exists())
+        self.assertEqual(list(self.state.glob('community-*')), [])
+
+    def test_removed_community_addon_with_dangling_mapping_requires_recovery(self):
+        target = self.root / 'runtime'
+        original_overlay = self.addon / 'data' / 'runtime'
+        backup = self.state / ('removed-' + self.addon.name + '-123')
+        (backup / 'data').mkdir(parents=True)
+        (backup / 'data' / 'links').write_text(f'ln:runtime:{target}\n')
+        target.symlink_to(original_overlay)
+        command = [WORKER, '--status-community', self.addon.name]
+        self.assertIn('bcm-status-test !', subprocess.check_output(command, text=True))
+        target.unlink()
+        self.assertIn('bcm-status-test -', subprocess.check_output(command, text=True))
+
+    def test_removed_community_addon_with_copied_carrier_settings_needs_recovery(self):
+        target = Path('/pps/services/carrier_config/bcm-status-test/metars')
+        target.parent.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, target.parent)
+        backup = self.state / ('removed-' + self.addon.name + '-123') / 'data'
+        backup.mkdir(parents=True)
+        (backup / 'links').write_text(f'cp:metars:{target}\n')
+        (backup / 'metars').write_text('@metars\nservice_enabled:b:true\nserver_url::https://example.test\n')
+        target.write_text('@metars\nserver_url::https://example.test\nservice_enabled:b:true\n')
+        command = [WORKER, '--status-community', self.addon.name]
+        self.assertIn('bcm-status-test !', subprocess.check_output(command, text=True))
+        target.write_text('@metars\nservice_enabled:b:false\n')
+        self.assertIn('bcm-status-test -', subprocess.check_output(command, text=True))
+
+    def test_removal_plan_requires_original_record_and_unchanged_owned_mapping(self):
+        target = Path('/apps/sys.bcm-restore-test/native/runtime')
+        target.parent.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, target.parent.parent)
+        data = self.addon / 'data'
+        data.mkdir(parents=True)
+        (self.addon / 'MANIFEST').write_text('Package-Id: bcm-status-test\nPackage-Version: 2.0.0\n')
+        output = data / 'runtime'
+        output.write_bytes(b'patched')
+        target.symlink_to(output)
+        (data / 'links').write_text(f'ln:runtime:{target}\n')
+        command = [WORKER, '--plan-remove-community', self.addon.name]
+
+        def plan():
+            return subprocess.run(command, capture_output=True, text=True, timeout=10)
+
+        self.assertIn('original-file record is missing', plan().stdout)
+        record = self.state / 'restore-originals' / self.addon.name
+        record.parent.mkdir(parents=True)
+        stock = hashlib.sha256(b'original').hexdigest()
+        record.write_text(f'BCM-RESTORE-1 {self.addon.name} 2.0.0\n{target} {output} {stock} 0 0 420\n')
+        result = plan()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f'BCM_RESTORE_PATH {target}', result.stdout)
+        self.assertIn(f'BCM_RESTORE_PLAN {hashlib.sha256(record.read_bytes()).hexdigest()}', result.stdout)
+        self.assertEqual(target.readlink(), output)
+        dependent = self.addon.parent / 'bcm-restore-dependent'
+        dependent.mkdir()
+        self.addCleanup(shutil.rmtree, dependent)
+        (dependent / 'MANIFEST').write_text('Package-Id: bcm-restore-dependent\n')
+        dependencies = self.state / 'community-dependencies'
+        dependencies.mkdir()
+        dependency_record = dependencies / dependent.name
+        dependency_record.write_text(self.addon.name)
+        self.assertIn('Another installed package requires', plan().stdout)
+        dependency_record.unlink()
+        target.unlink()
+        target.write_bytes(b'unrelated file')
+        self.assertIn('Live mapping changed', plan().stdout)
+        self.assertEqual(target.read_bytes(), b'unrelated file')
+
+    def test_interrupted_archived_restore_rechecks_original_before_clearing_journal(self):
+        target = Path('/apps/sys.bcm-restore-test/native/runtime')
+        target.parent.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, target.parent.parent)
+        target.write_bytes(b'changed')
+        target.chmod(0o644)
+        archive = 'removed-bcm-status-test-123-456'
+        self.state.mkdir(parents=True, mode=0o700)
+        (self.state / archive).mkdir()
+        (self.state / archive / 'MANIFEST').write_text('Package-Id: bcm-status-test\n')
+        journal = self.state / 'restore-pending'
+        stock = hashlib.sha256(b'original').hexdigest()
+        output = self.addon / 'data' / 'runtime'
+        journal.write_text(f'{archive}\n1\nBCM-RESTORE-1 {self.addon.name} 2.0.0\n{target} {output} {stock} 0 0 420\n')
+        command = [WORKER, '--recover-community-restore']
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(journal.exists())
+        target.write_bytes(b'original')
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(journal.exists())
 
     def sign_catalog(self, packages, *, schema=1):
         payload = json.dumps(dict(schema=schema, version='2026.10.30', sequence=2, issued=int(time.time()) - 1,

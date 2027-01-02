@@ -1,12 +1,11 @@
 """Validate the public discovery registry before publishing it."""
 import json
 import re
-import hashlib
-import importlib.util
 import struct
-import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
+
+import patch_releases as patches
 
 ROOT = Path(__file__).resolve().parents[1]
 HANDSET_ICONS = ROOT / "src/native/bcm-manager/assets/packages"
@@ -38,9 +37,8 @@ data = json.loads((ROOT / "registry/registry.json").read_text(encoding="utf-8"))
 assert data["schemaVersion"] == 1
 assert isinstance(data["addons"], list)
 seen = set()
-spec = importlib.util.spec_from_file_location("bcm_feed", ROOT / "scripts/bcm-feed.py")
-feed = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(feed)
+package_ids = set()
+released = {(row["id"], row["version"]): row for row in patches.releases()}
 for addon in data["addons"]:
     for key in ("id", "name", "summary", "author", "maintainer", "source",
                 "support", "packageId", "version", "platform", "firmware",
@@ -49,6 +47,8 @@ for addon in data["addons"]:
     assert re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", addon["id"])
     assert addon["id"] not in seen
     seen.add(addon["id"])
+    assert addon["packageId"] not in package_ids, f"Duplicate package ID: {addon['packageId']}"
+    package_ids.add(addon["packageId"])
     assert addon["state"] in ("source-only", "installable")
     validate_icon(addon)
     for key in ("source", "support", "upstream", "sourceRelease"):
@@ -57,30 +57,41 @@ for addon in data["addons"]:
             assert parsed.scheme == "https" and parsed.netloc
     artifact = addon.get("artifact")
     if addon["state"] == "installable":
+        assert addon["packageId"] != "neo-bridge", "A private bridge cannot be published as a community add-on"
         assert artifact and artifact["version"] == addon["version"]
-        parsed = urlparse(artifact["url"])
-        assert parsed.scheme == "https" and parsed.netloc
-        assert parsed.netloc == "t-rex-xp.github.io" and re.fullmatch(
-            r"/bc-manager/addons/[a-z0-9-]+-[0-9]+(?:\.[0-9]+){3}\.zip", parsed.path)
-        assert urlparse(artifact["url"]).path.endswith(
-            f"/{addon['id']}-{addon['version']}.zip")
-        repository_path = artifact.get("repositoryPath")
-        assert repository_path == f"addons/{addon['id']}/{addon['version']}.zip"
-        package = ROOT / repository_path
-        assert package.is_file(), f"{addon['id']}: missing package"
-        assert re.fullmatch(r"[0-9a-f]{64}", artifact["sha256"])
-        assert isinstance(artifact["size"], int) and artifact["size"] > 0
-        body = package.read_bytes()
-        assert len(body) == artifact["size"], f"{addon['id']}: size mismatch"
-        assert hashlib.sha256(body).hexdigest() == artifact["sha256"], f"{addon['id']}: digest mismatch"
-        with zipfile.ZipFile(package) as archive:
-            assert archive.testzip() is None, f"{addon['id']}: corrupt ZIP"
-            names = archive.namelist()
-            assert len(names) == len(set(names)), f"{addon['id']}: duplicate ZIP entries"
-            manifest = archive.read("MANIFEST").decode("utf-8")
-            assert f"Package-Id: {addon['packageId']}" in manifest.splitlines()
-            assert f"Package-Version: {addon['version']}" in manifest.splitlines()
-        assert feed.public_archive(package) == addon["packageId"], f"{addon['id']}: unsafe ZIP"
+        row = released.get((addon["id"], addon["version"]))
+        assert row, f"{addon['id']}: {addon['version']} is missing from registry/releases.json"
+        assert artifact == {
+            "version": addon["version"],
+            "releaseUrl": patches.release_url(addon["id"], addon["version"]),
+            "url": patches.mirror_url(addon["id"], addon["version"]),
+            "size": row["size"],
+            "sha256": row["sha256"],
+        }, f"{addon['id']}: unexpected artifact"
+        assert patches.public_archive(patches.fetch(row)) == (addon["packageId"], addon["version"]), \
+            f"{addon['id']}: unexpected package identity"
     else:
         assert artifact is None
+dependencies = {}
+for addon in data["addons"]:
+    linked = addon.get("packageDependencies", [])
+    assert isinstance(linked, list) and all(isinstance(item, str) and item in seen for item in linked), addon["id"]
+    assert len(set(linked)) == len(linked), f"Duplicate dependency: {addon['id']}"
+    dependencies[addon["id"]] = linked
+
+pending = set()
+checked = set()
+
+def validate_dependencies(addon_id):
+    assert addon_id not in pending, f"Cyclic dependency: {addon_id}"
+    if addon_id in checked:
+        return
+    pending.add(addon_id)
+    for dependency in dependencies[addon_id]:
+        validate_dependencies(dependency)
+    pending.remove(addon_id)
+    checked.add(addon_id)
+
+for addon_id in dependencies:
+    validate_dependencies(addon_id)
 print(f"Validated {len(seen)} registry add-on(s)")

@@ -34,11 +34,10 @@
       "state": "installable",
       "artifact": {
         "version": "0.1.0.1",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/camera-log-v0.1.0.1/camera-log-0.1.0.1.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/camera-log-0.1.0.1.zip",
-        "sourceUrl": "https://github.com/T-REX-XP/camlog-patch/releases/download/v0.1.0.1/camera-log.zip",
-        "sha256": "e667020c5a99ad6614956350e64b4dd194a657e9e0f5741cde24d9a5265939e2",
         "size": 6130,
-        "repositoryPath": "addons/camera-log/0.1.0.1.zip"
+        "sha256": "e667020c5a99ad6614956350e64b4dd194a657e9e0f5741cde24d9a5265939e2"
       }
     },
     {
@@ -71,10 +70,10 @@
       "state": "installable",
       "artifact": {
         "version": "2027.1.2.0",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/appworld-v2027.1.2.0/appworld-2027.1.2.0.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/appworld-2027.1.2.0.zip",
-        "repositoryPath": "addons/appworld/2027.1.2.0.zip",
-        "sha256": "94b907f8be392c083aa94eacd6b64da6cdb017c6b35e5f6a6d70d4f2cdc1d39a",
-        "size": 20987
+        "size": 20987,
+        "sha256": "94b907f8be392c083aa94eacd6b64da6cdb017c6b35e5f6a6d70d4f2cdc1d39a"
       }
     },
     {
@@ -106,10 +105,10 @@
       "state": "installable",
       "artifact": {
         "version": "2027.1.2.0",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/bbid-v2027.1.2.0/bbid-2027.1.2.0.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/bbid-2027.1.2.0.zip",
-        "repositoryPath": "addons/bbid/2027.1.2.0.zip",
-        "sha256": "22326fe4588a03480408bcdda0516a98e1103055f8e9984d74cce7ee905db161",
-        "size": 6325
+        "size": 6325,
+        "sha256": "22326fe4588a03480408bcdda0516a98e1103055f8e9984d74cce7ee905db161"
       }
     },
     {
@@ -142,10 +141,10 @@
       "state": "installable",
       "artifact": {
         "version": "2027.1.2.0",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/geolocation-v2027.1.2.0/geolocation-2027.1.2.0.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/geolocation-2027.1.2.0.zip",
-        "repositoryPath": "addons/geolocation/2027.1.2.0.zip",
-        "sha256": "75f12322a4cefbb92c1bd7ee984676b3de892f105a01d0b06a62f4e743987e64",
-        "size": 4260
+        "size": 4260,
+        "sha256": "75f12322a4cefbb92c1bd7ee984676b3de892f105a01d0b06a62f4e743987e64"
       }
     },
     {
@@ -178,10 +177,10 @@
       "state": "installable",
       "artifact": {
         "version": "2027.1.2.0",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/maps-v2027.1.2.0/maps-2027.1.2.0.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/maps-2027.1.2.0.zip",
-        "repositoryPath": "addons/maps/2027.1.2.0.zip",
-        "sha256": "1d6bdf2cfbfcc66481ee55f709f77ce7f3e996d1a71678d70c01faa64c3cf66b",
-        "size": 6226810
+        "size": 6226810,
+        "sha256": "1d6bdf2cfbfcc66481ee55f709f77ce7f3e996d1a71678d70c01faa64c3cf66b"
       }
     },
     {
@@ -214,10 +213,10 @@
       "state": "installable",
       "artifact": {
         "version": "2027.1.2.0",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/uds-register-v2027.1.2.0/uds-register-2027.1.2.0.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/uds-register-2027.1.2.0.zip",
-        "repositoryPath": "addons/uds-register/2027.1.2.0.zip",
-        "sha256": "eb9735cab9d33b800698803e2c41c3b12a3cb435827e1f69f8740ee867cbf13e",
-        "size": 20314
+        "size": 20314,
+        "sha256": "eb9735cab9d33b800698803e2c41c3b12a3cb435827e1f69f8740ee867cbf13e"
       }
     },
     {
@@ -250,10 +249,10 @@
       "state": "installable",
       "artifact": {
         "version": "2027.1.2.0",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/vpn-profile-sync-v2027.1.2.0/vpn-profile-sync-2027.1.2.0.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/vpn-profile-sync-2027.1.2.0.zip",
-        "repositoryPath": "addons/vpn-profile-sync/2027.1.2.0.zip",
-        "sha256": "6ed2c4dd1ed92f8fa243683a46098fa370df5192b03c2dc58ce579c762886a86",
-        "size": 2947746
+        "size": 2947746,
+        "sha256": "6ed2c4dd1ed92f8fa243683a46098fa370df5192b03c2dc58ce579c762886a86"
       }
     },
     {
@@ -286,10 +285,10 @@
       "state": "installable",
       "artifact": {
         "version": "2027.1.2.0",
+        "releaseUrl": "https://github.com/T-REX-XP/bc-manager/releases/download/weather-v2027.1.2.0/weather-2027.1.2.0.zip",
         "url": "https://t-rex-xp.github.io/bc-manager/addons/weather-2027.1.2.0.zip",
-        "repositoryPath": "addons/weather/2027.1.2.0.zip",
-        "sha256": "92d6c2908fd30719a0d3eff685448f5a93f0fdf2d6064e485ee017497e1932d6",
-        "size": 1192079
+        "size": 1192079,
+        "sha256": "92d6c2908fd30719a0d3eff685448f5a93f0fdf2d6064e485ee017497e1932d6"
       }
     }
   ]

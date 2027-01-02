@@ -1,6 +1,5 @@
-"""Build receipt, handset orchestration and backend deployment failure boundaries."""
+"""Build receipt and handset deployment failure boundaries."""
 import base64
-import copy
 import hashlib
 import importlib.util
 import io
@@ -11,9 +10,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
-from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +25,6 @@ def module(name, filename):
 
 verify = module('bcm_build_verify', 'verify-bcm-build.py')
 make_self_setup = module('bcm_self_setup', 'make-bcm-self-bootstrap.py')
-backend = module('bcm_deploy_backend', 'deploy-bcm-backend.py')
 
 
 def fixture(directory, package_name=verify.APP_PACKAGE_NAME):
@@ -220,88 +216,3 @@ class HandsetDeploymentTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('1.1.0.25', result.stdout)
         self.assertIn('<buildId>15</buildId>', descriptor.read_text())
-
-
-@unittest.skipUnless(importlib.util.find_spec('yaml'), 'PyYAML is required for backend deployment')
-class BackendDeploymentTests(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='bcm backend deploy ')
-        self.addCleanup(self.temporary.cleanup)
-        self.directory = Path(self.temporary.name)
-        self.key = self.directory / 'api-key'; self.key.write_text('fixture-api-key')
-        self.model = {'services': {'bcm': {'volumes': ['bcm-data:/data']}}, 'volumes': {'bcm-data': None}}
-        self.current = {'appName': 'fixture-bcm', 'sourceType': 'raw', 'composeType': 'docker-compose',
-                        'composeFile': json.dumps(self.model), 'env': 'BCM_PUBLISH_TOKEN=fixture-publisher-token-0123456789\nBCM_SERVICE_VERSION=1.1.0'}
-        self.args = SimpleNamespace(url='https://dokploy.example.test', origin='https://bcm.example.test', api_key_file=self.key,
-                                    compose_id='fixture-id', app_name='fixture-bcm', service_version='1.1.0', timeout=10, first_deployment=False)
-        self.calls = []; self.title = None; self.status = 'done'
-
-    def api(self, url, body=None, key=None):
-        self.calls.append((url, body, key))
-        if '/compose.one?' in url: result = self.current
-        elif '/deployment.allByCompose?' in url:
-            result = [] if self.title is None else [{'deploymentId': 'new-id', 'title': self.title, 'status': self.status}]
-        elif url.endswith('/compose.deploy'): self.title = body['title']; result = {}
-        else: result = {}
-        return json.dumps(result).encode(), {}
-
-    def test_dokploy_changes_only_compose_and_preserves_secrets_and_volume(self):
-        with patch.object(backend, 'request', side_effect=self.api), patch.object(backend, 'catalog_before', return_value='old-hash'), patch.object(backend, 'check_service') as health:
-            result = backend.deploy_dokploy(self.args, self.model, self.directory)
-        self.assertEqual(result['deploymentId'], 'new-id')
-        updates = [body for url, body, _ in self.calls if url.endswith('/compose.update')]
-        self.assertEqual(set(updates[0]), {'composeId', 'composeFile'})
-        deploy = next(body for url, body, _ in self.calls if url.endswith('/compose.deploy'))
-        self.assertFalse(deploy['freshVolumes'])
-        health.assert_called_once_with(self.args.origin, 'old-hash', '1.1.0')
-        for path in self.directory.glob('*.txt'):
-            self.assertNotIn('fixture-publisher-token', path.read_text())
-            self.assertNotIn('fixture-api-key', path.read_text())
-
-    def test_wrong_service_or_storage_fails_before_mutation(self):
-        for change in ('app', 'volume'):
-            with self.subTest(change=change):
-                if change == 'app': self.current['appName'] = 'other-service'
-                else:
-                    self.current['appName'] = 'fixture-bcm'
-                    wrong = copy.deepcopy(self.model); wrong['services']['bcm']['volumes'] = ['other:/data']
-                    self.current['composeFile'] = json.dumps(wrong)
-                self.calls = []
-                with patch.object(backend, 'request', side_effect=self.api), self.assertRaises(ValueError):
-                    backend.deploy_dokploy(self.args, self.model, self.directory)
-                self.assertTrue(all(body is None for _, body, _ in self.calls))
-
-    def test_deployment_error_does_not_claim_health_or_rollback(self):
-        self.status = 'error'
-        with patch.object(backend, 'request', side_effect=self.api), patch.object(backend, 'catalog_before', return_value=None), patch.object(backend, 'check_service') as health:
-            with self.assertRaisesRegex(ValueError, 'deployment error'):
-                backend.deploy_dokploy(self.args, self.model, self.directory)
-        health.assert_not_called()
-        self.assertEqual(len([body for _, body, _ in self.calls if body]), 2)
-
-    def test_credential_origin_cannot_redirect_or_use_plain_http(self):
-        for value in ('http://dokploy.example.test', 'https://user:secret@example.test', 'https://example.test/?key=secret'):
-            with self.assertRaises(ValueError): backend.origin(value)
-        self.assertIsNone(backend.NoRedirect().redirect_request(None, None, 302, '', {}, 'https://other.example.test'))
-
-    def test_catalog_precheck_does_not_hide_auth_or_connection_failures(self):
-        with patch.object(backend, 'request', side_effect=backend.HTTPFailure(401)), self.assertRaises(backend.HTTPFailure):
-            backend.catalog_before(self.args.origin)
-        with patch.object(backend, 'request', side_effect=OSError('offline')):
-            with self.assertRaises(OSError): backend.catalog_before(self.args.origin)
-            self.assertIsNone(backend.catalog_before(self.args.origin, first_deployment=True))
-
-    def test_health_contract_and_catalog_drift_are_detected(self):
-        headers = {'X-Service-ID': 'bcm', 'X-Service-Version': '1.1.0'}
-        health = (b'{"status":"ok"}', headers)
-        schema = ((ROOT / 'src/bcm-backend/openapi.json').read_text().encode(), {})
-        with patch.object(backend, 'request', side_effect=[health, schema, (b'changed catalog', {})]), self.assertRaisesRegex(ValueError, 'catalog changed'):
-            backend.check_service(self.args.origin, 'expected-hash', '1.1.0')
-        with patch.object(backend, 'request', side_effect=[health, (b'{}', {})]), self.assertRaisesRegex(ValueError, 'source contract'):
-            backend.check_service(self.args.origin, None, '1.1.0')
-
-    def test_compose_with_embedded_secret_is_not_backed_up(self):
-        self.current['composeFile'] += '\n# fixture-publisher-token-0123456789'
-        with patch.object(backend, 'request', side_effect=self.api), self.assertRaisesRegex(ValueError, 'embeds a credential'):
-            backend.deploy_dokploy(self.args, self.model, self.directory)
-        self.assertFalse((self.directory / 'previous-compose.txt').exists())

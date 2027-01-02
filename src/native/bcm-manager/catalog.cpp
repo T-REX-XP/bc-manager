@@ -135,13 +135,33 @@ static QStringList registryStrings(cJSON *node, const char *name) {
     }
     return values;
 }
+static void appendCommunityPackage(const QMap<QString, RegistryAddon> &byId, const QString &id,
+                                   QSet<QString> &visiting, QSet<QString> &added, QList<RegistryAddon> &order) {
+    if (added.contains(id)) return;
+    require(byId.contains(id), "Unknown registry dependency: " + id);
+    require(!visiting.contains(id), "Cyclic registry dependency: " + id);
+    visiting.insert(id);
+    const RegistryAddon addon = byId.value(id);
+    foreach (QString dependency, addon.packageDependencies) appendCommunityPackage(byId, dependency, visiting, added, order);
+    visiting.remove(id);
+    added.insert(id);
+    order << addon;
+}
+QList<RegistryAddon> communityInstallOrder(const QList<RegistryAddon> &addons, const QString &selected) {
+    QMap<QString, RegistryAddon> byId;
+    foreach (RegistryAddon addon, addons) byId.insert(addon.id, addon);
+    QList<RegistryAddon> order;
+    QSet<QString> visiting, added;
+    appendCommunityPackage(byId, selected, visiting, added, order);
+    return order;
+}
 QList<RegistryAddon> parseRegistry(const QByteArray &bytes) {
     require(bytes.size() <= 512 * 1024, "Registry exceeds 512 KiB.");
     Json document(bytes); uniqueKeys(document.root);
     require(numberField(document.root, "schemaVersion", 1) == 1, "Unsupported registry schema.");
     cJSON *addons = field(document.root, "addons");
     require(cJSON_IsArray(addons) && cJSON_GetArraySize(addons) <= 256, "Invalid registry add-ons.");
-    QList<RegistryAddon> result; QSet<QString> ids;
+    QList<RegistryAddon> result; QSet<QString> ids, packageIds;
     for (cJSON *item = addons->child; item; item = item->next) {
         RegistryAddon a;
         a.id = stringField(item, "id"); a.name = stringField(item, "name");
@@ -157,9 +177,11 @@ QList<RegistryAddon> parseRegistry(const QByteArray &bytes) {
             !stringField(icon, "alt").trimmed().isEmpty(), "Invalid registry icon.");
         a.firmware = registryStrings(item, "firmware"); a.devices = registryStrings(item, "devices");
         a.requires = registryStrings(item, "requires");
+        if (cJSON_GetObjectItemCaseSensitive(item, "packageDependencies"))
+            a.packageDependencies = registryStrings(item, "packageDependencies");
         require(QRegExp("[a-z0-9]+(-[a-z0-9]+)*").exactMatch(a.id) && !ids.contains(a.id),
             "Invalid or duplicate registry ID.");
-        require(safeName(a.packageId) && validVersion(a.version) &&
+        require(safeName(a.packageId) && !packageIds.contains(a.packageId) && validVersion(a.version) &&
             (a.state == "source-only" || a.state == "installable") &&
             !a.name.isEmpty() && !a.summary.isEmpty() && !a.author.isEmpty() &&
             !a.maintainer.isEmpty() && !a.platform.isEmpty() && !a.license.isEmpty() && !a.risk.isEmpty(),
@@ -168,16 +190,23 @@ QList<RegistryAddon> parseRegistry(const QByteArray &bytes) {
             (a.sourceRelease.isEmpty() || httpsUrl(a.sourceRelease)), "Invalid registry link.");
         cJSON *artifact = field(item, "artifact");
         if (a.state == "installable") {
+            require(a.packageId != "neo-bridge", "A private bridge cannot be installed from the community registry.");
             require(cJSON_IsObject(artifact), "Installable add-on has no artifact.");
-            a.artifactUrl = stringField(artifact, "url");
+            a.releaseUrl = stringField(artifact, "releaseUrl");
             a.artifactSha256 = stringField(artifact, "sha256");
             a.artifactSize = numberField(artifact, "size", MaxArchive);
             require(stringField(artifact, "version") == a.version && a.artifactSize > 0 &&
                 QRegExp("[0-9a-f]{64}").exactMatch(a.artifactSha256) &&
-                QRegExp("https://t-rex-xp\\.github\\.io/bc-manager/addons/[a-z0-9-]+-[0-9]+(\\.[0-9]+){3}\\.zip").exactMatch(a.artifactUrl),
+                a.releaseUrl == "https://github.com/T-REX-XP/bc-manager/releases/download/" + a.id + "-v" + a.version +
+                    "/" + a.id + "-" + a.version + ".zip",
                 "Invalid registry artifact.");
         } else require(cJSON_IsNull(artifact), "Source-only add-on must not contain an artifact.");
-        ids.insert(a.id); result << a;
+        ids.insert(a.id); packageIds.insert(a.packageId); result << a;
+    }
+    foreach (RegistryAddon addon, result) {
+        require(QSet<QString>::fromList(addon.packageDependencies).size() == addon.packageDependencies.size(),
+            "Duplicate registry dependency for " + addon.id + ".");
+        communityInstallOrder(result, addon.id);
     }
     return result;
 }
@@ -429,6 +458,26 @@ Entries readArchive(const QString &path, QString *id, QMap<QString, int> *modes)
         archive_read_free(a); throw Failure("Cannot open package ZIP.");
     }
     return readOpenArchive(a, id, modes, false);
+}
+Entries readBarMembers(const QByteArray &bar, const QStringList &names) {
+    Entries members;
+    if (bar.isEmpty() || names.isEmpty()) return members;
+    struct archive *a = archive_read_new(); archive_read_support_format_zip(a);
+    if (archive_read_open_memory(a, const_cast<char *>(bar.constData()), bar.size()) != ARCHIVE_OK) {
+        archive_read_free(a); throw Failure("Cannot open the original application in this package.");
+    }
+    struct archive_entry *entry; int status;
+    while ((status = archive_read_next_header(a, &entry)) == ARCHIVE_OK) {
+        const QString name = QString::fromUtf8(archive_entry_pathname(entry));
+        if (!names.contains(name) || archive_entry_filetype(entry) != AE_IFREG) continue;
+        QByteArray body; char block[65536]; int size;
+        while ((size = int(archive_read_data(a, block, sizeof(block)))) > 0 && body.size() <= MaxArchive) body.append(block, size);
+        if (size != 0) { archive_read_free(a); throw Failure("Cannot read the original application file: " + name); }
+        members.insert(name, body);
+    }
+    archive_read_free(a);
+    require(status == ARCHIVE_EOF, "The original application in this package is damaged.");
+    return members;
 }
 Entries readPrivateBridgeArchive(const QByteArray &bytes, QString *id, QMap<QString, int> *modes, bool initialInstall) {
     struct archive *a = archive_read_new(); archive_read_support_format_zip(a);

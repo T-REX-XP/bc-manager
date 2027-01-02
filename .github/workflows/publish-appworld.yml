@@ -1,0 +1,92 @@
+name: Publish BC Manager to App World
+# Publishes the BAR of an existing GitHub release. The release workflow calls it;
+# run it by hand to retry. BB_WORLD_TOKEN is a publish token for this one listing.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      BB_WORLD_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version, for example 1.1.0.144
+        type: string
+        required: true
+      mode:
+        description: release makes it public; upload keeps it as a draft
+        type: choice
+        options: [release, upload]
+        default: release
+permissions:
+  contents: read
+concurrency:
+  group: bc-manager-appworld
+  cancel-in-progress: false
+jobs:
+  appworld:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WORLD: https://appworld.blackcurrant.cloud
+      LISTING: 1aab1088-8c61-464b-8216-0cde6c8f7ac9
+      VERSION: ${{ inputs.version }}
+      MODE: ${{ inputs.mode || 'release' }}
+    steps:
+      - name: Download and verify the released BAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="bc-manager-v$VERSION"
+          gh release download "$tag" --pattern "bc-manager-$VERSION.bar" --output app.bar
+          expected=$(gh release view "$tag" --json body --jq .body | grep -oE 'SHA-256: [0-9a-f]{64}' | cut -d ' ' -f2)
+          echo "$expected  app.bar" | sha256sum --strict --check
+      - name: Publish to App World
+        env:
+          BB_WORLD_TOKEN: ${{ secrets.BB_WORLD_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BB_WORLD_TOKEN" ]]; then
+            echo '::error::Add the BB_WORLD_TOKEN repository secret, then re-run this job.'
+            exit 1
+          fi
+          api="$WORLD/api/ci/listings/$LISTING/publishes"
+          auth=(-H "Authorization: Bearer $BB_WORLD_TOKEN")
+          request() { curl -sS --fail-with-body --max-time 120 "$@"; }
+          reserved=$(request -X POST "$api" "${auth[@]}" -H 'Content-Type: application/json' \
+            -d "{\"sizeBytes\": $(stat -c%s app.bar), \"mode\": \"$MODE\"}") || { echo "::error::$reserved"; exit 1; }
+          id=$(jq -er .publishId <<< "$reserved")
+          url=$(jq -er .uploadUrl <<< "$reserved")
+          echo "::add-mask::$url"
+          upload=(-H 'Content-Type: application/vnd.rim.cod' --data-binary @app.bar)
+          if [[ "$(jq -r .uploadMode <<< "$reserved")" != presigned ]]; then
+            if [[ "$url" == /* ]]; then url="$WORLD$url"; fi
+            [[ "$url" == "$WORLD/"* ]]
+            upload+=("${auth[@]}")
+          fi
+          request -X PUT "$url" "${upload[@]}" > /dev/null
+          request -X POST "$api/$id/complete" "${auth[@]}" > /dev/null
+          for _ in $(seq 1 60); do
+            result=$(request "$api/$id" "${auth[@]}")
+            state=$(jq -r .publish.status <<< "$result")
+            echo "App World: $state"
+            case "$state" in
+              stored|released|failed|expired)
+                error=$(jq -r '.publish.error // empty | "\(.code): \(.message)"' <<< "$result")
+                if [[ -n "$error" || "$state" == failed || "$state" == expired ]]; then
+                  echo "::error::App World $state. $error"
+                  exit 1
+                fi
+                if [[ "$MODE" == release ]]; then [[ "$state" == released ]]; fi
+                exit 0 ;;
+            esac
+            sleep 10
+          done
+          echo '::error::App World did not finish in time.'
+          exit 1

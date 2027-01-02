@@ -1,5 +1,6 @@
 // bcm-fetch supplies modern verified HTTPS to the native Cascades application.
 // It is an unprivileged, one-request child process; stdout contains only body bytes.
+// The registry comes from GitHub Pages and patch ZIPs come from GitHub Releases.
 package main
 
 import (
@@ -10,7 +11,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,20 +18,38 @@ import (
 	"time"
 )
 
-const originHost = "bcm.blackcurrant.cloud"
-const origin = "https://" + originHost
 const registryURL = "https://t-rex-xp.github.io/bc-manager/registry.json"
-const registryOrigin = "https://t-rex-xp.github.io"
-const legacyOrigin = "https://bcm.futurein.cloud"
-const maximumBytes int64 = 128 * 1024 * 1024
+const assetHost = "release-assets.githubusercontent.com"
+const maximumRegistryBytes int64 = 512 * 1024
+const maximumPackageBytes int64 = 128 * 1024 * 1024
 
-var legacyPackagePath = regexp.MustCompile(`^/packages/[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}-[a-f0-9]{16}\.zip$`)
-var registryPackagePath = regexp.MustCompile(`^/bc-manager/addons/[a-z0-9-]+-[0-9]+(\.[0-9]+){3}\.zip$`)
+var releasePackage = regexp.MustCompile(`^https://github\.com/T-REX-XP/bc-manager/releases/download/([a-z0-9-]+)-v([0-9]+(?:\.[0-9]+){3})/([a-z0-9-]+)-([0-9]+(?:\.[0-9]+){3})\.zip$`)
+
+func allowedLimit(target string) (int64, error) {
+	if target == registryURL {
+		return maximumRegistryBytes, nil
+	}
+	if part := releasePackage.FindStringSubmatch(target); part != nil && part[1] == part[3] && part[2] == part[4] {
+		return maximumPackageBytes, nil
+	}
+	return 0, errors.New("the download address is not the patch registry or a patch release")
+}
+
+// GitHub answers a release download with one redirect to its asset storage.
+// No other redirect is followed. The caller checks the size and SHA-256.
+func checkRedirect(next *http.Request, via []*http.Request) error {
+	if len(via) == 1 && releasePackage.MatchString(via[0].URL.String()) &&
+		next.URL.Scheme == "https" && next.URL.Host == assetHost && next.URL.User == nil {
+		next.Header.Del("Referer")
+		return nil
+	}
+	return errors.New("unexpected download redirect")
+}
 
 func clientForCA(pem []byte) (*http.Client, error) {
 	roots := x509.NewCertPool()
 	if !roots.AppendCertsFromPEM(pem) {
-		return nil, errors.New("BCM's public HTTPS trust certificate is missing or invalid")
+		return nil, errors.New("BC Manager's public HTTPS trust certificate is missing or invalid")
 	}
 	return &http.Client{
 		Timeout: 30 * time.Minute,
@@ -45,52 +63,32 @@ func clientForCA(pem []byte) (*http.Client, error) {
 			DisableKeepAlives:     true,
 			MaxConnsPerHost:       1,
 		},
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errors.New("BCM does not accept download redirects")
-		},
+		CheckRedirect: checkRedirect,
 	}, nil
 }
 
-func download(client *http.Client, target, allowedOrigin string, limit int64, output io.Writer) error {
-	u, err := url.Parse(target)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery || u.Opaque != "" {
-		return errors.New("the download address is outside the fixed BCM HTTPS service")
-	}
-	// Existing signed catalogs can still name the old host for immutable ZIPs.
-	if allowedOrigin == origin && u.Scheme+"://"+u.Host == legacyOrigin && legacyPackagePath.MatchString(u.EscapedPath()) {
-		u.Host = originHost
-	}
-	if u.Scheme+"://"+u.Host != allowedOrigin {
-		return errors.New("the download address is outside the fixed BCM HTTPS service")
-	}
-	if limit < 1 || limit > maximumBytes {
-		return errors.New("invalid download size limit")
-	}
-	request, err := http.NewRequest(http.MethodGet, u.String(), nil)
+func download(client *http.Client, target string, limit int64, output io.Writer) error {
+	request, err := http.NewRequest(http.MethodGet, target, nil)
 	if err != nil {
 		return err
 	}
-	if allowedOrigin != registryOrigin {
-		if err := addTelemetry(request); err != nil {
-			return err
-		}
-	}
 	request.Header.Set("Accept-Encoding", "identity")
+	request.Header.Set("User-Agent", "bc-manager")
 	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("HTTPS request failed: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("BCM returned HTTP %d", response.StatusCode)
+		return fmt.Errorf("the server returned HTTP %d", response.StatusCode)
 	}
 	if response.ContentLength > limit {
-		return errors.New("the response exceeds the signed download size limit")
+		return errors.New("the response exceeds the expected download size")
 	}
 	if value := response.Header.Get("Content-Encoding"); value != "" && value != "identity" {
 		return errors.New("unexpected compressed HTTP response")
 	}
-	// Copy at most the signed bound. Read one further byte without releasing it to stdout.
+	// Copy at most the expected size. Read one further byte without releasing it to stdout.
 	written, err := io.Copy(output, io.LimitReader(response.Body, limit))
 	if err != nil {
 		return fmt.Errorf("download interrupted after %d bytes: %w", written, err)
@@ -98,7 +96,7 @@ func download(client *http.Client, target, allowedOrigin string, limit int64, ou
 	var extra [1]byte
 	if n, err := response.Body.Read(extra[:]); n != 0 || err != io.EOF {
 		if n != 0 {
-			return errors.New("the response exceeds the signed download size limit")
+			return errors.New("the response exceeds the expected download size")
 		}
 		return fmt.Errorf("download did not finish: %w", err)
 	}
@@ -106,17 +104,16 @@ func download(client *http.Client, target, allowedOrigin string, limit int64, ou
 }
 
 func run() error {
-	report := len(os.Args) == 2 && os.Args[1] == "--report"
-	if !report && len(os.Args) != 3 {
+	if len(os.Args) != 3 {
 		return errors.New("expected bcm-fetch HTTPS_URL MAX_BYTES")
 	}
-	var limit int64
-	if !report {
-		var err error
-		limit, err = strconv.ParseInt(os.Args[2], 10, 64)
-		if err != nil {
-			return errors.New("invalid download size limit")
-		}
+	maximum, err := allowedLimit(os.Args[1])
+	if err != nil {
+		return err
+	}
+	limit, err := strconv.ParseInt(os.Args[2], 10, 64)
+	if err != nil || limit < 1 || limit > maximum {
+		return errors.New("invalid download size limit")
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -124,24 +121,14 @@ func run() error {
 	}
 	pem, err := os.ReadFile(filepath.Join(filepath.Dir(executable), "config", "tls-ca.pem"))
 	if err != nil {
-		return errors.New("cannot read BCM's public HTTPS trust certificate")
+		return errors.New("cannot read BC Manager's public HTTPS trust certificate")
 	}
 	client, err := clientForCA(pem)
 	if err != nil {
 		return err
 	}
 	defer client.CloseIdleConnections()
-	if report {
-		client.Timeout = 15 * time.Second
-		return reportInventory(client)
-	}
-	allowedOrigin := origin
-    target, parseErr := url.Parse(os.Args[1])
-    if (os.Args[1] == registryURL && limit <= 512*1024) ||
-        (parseErr == nil && target.Scheme+"://"+target.Host == registryOrigin && registryPackagePath.MatchString(target.EscapedPath())) {
-		allowedOrigin = registryOrigin
-	}
-	return download(client, os.Args[1], allowedOrigin, limit, os.Stdout)
+	return download(client, os.Args[1], limit, os.Stdout)
 }
 
 func main() {

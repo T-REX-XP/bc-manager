@@ -1,20 +1,19 @@
-"""Stage registry ZIPs from immutable repository packages into Pages."""
-import hashlib
-import json
-from pathlib import Path
-from urllib.parse import urlparse
+"""Mirror the current patch ZIPs from GitHub releases into the Pages site.
 
-root = Path(__file__).resolve().parents[1]
-registry = json.loads((root / "registry/registry.json").read_text(encoding="utf-8"))
-destination = root / "site/addons"
+BC Manager 1.1.0.143 and older and the desktop installer download from Pages and
+refuse redirects. Newer versions download the release assets directly.
+"""
+import json
+import shutil
+
+import patch_releases as patches
+
+registry = json.loads((patches.ROOT / 'registry/registry.json').read_text('utf-8'))
+current = {(a['id'], a['version']) for a in registry['addons'] if a['artifact']}
+destination = patches.ROOT / 'site/addons'
 destination.mkdir(parents=True, exist_ok=True)
-for addon in registry["addons"]:
-    artifact = addon.get("artifact")
-    if not artifact:
-        continue
-    name = Path(urlparse(artifact["url"]).path).name
-    body = (root / artifact["repositoryPath"]).read_bytes()
-    assert len(body) == artifact["size"], f"{name}: unexpected size"
-    assert hashlib.sha256(body).hexdigest() == artifact["sha256"], f"{name}: checksum mismatch"
-    (destination / name).write_bytes(body)
-    print(f"Staged {name}: {len(body)} bytes")
+for row in patches.releases():
+    if (row['id'], row['version']) in current:
+        source = patches.fetch(row)
+        shutil.copyfile(source, destination / source.name)
+        print(f"Staged {source.name}: {row['size']} bytes")

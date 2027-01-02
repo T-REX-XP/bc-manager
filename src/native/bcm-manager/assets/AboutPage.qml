@@ -13,9 +13,9 @@ Page {
             bottomPadding: ui.du(2)
             Label { text: "BC Manager"; textStyle.base: SystemDefaults.TextStyles.TitleText }
             Label { text: "BlackCurrant Manager · " + manager.appVersion; multiline: true }
-            Header { title: "Update analytics" }
+            Header { title: "Privacy" }
             Label {
-                text: "BC Manager sends app details and verified package versions to BlackCurrant. Your device PIN is included when device identification permission is allowed."
+                text: "Patches are downloaded from GitHub. BC Manager sends no analytics or device details."
                 textFormat: TextFormat.Plain
                 multiline: true
             }

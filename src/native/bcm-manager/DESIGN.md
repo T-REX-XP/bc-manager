@@ -5,18 +5,12 @@ versions and install/update actions. This pins the platform's established visual
 language. Use native Cascades controls, system typography, a theme-aware readable
 surface, standard action-bar placement, and density-independent `ui.du` spacing.
 
-The screen is an Operate surface. A native ListView shows package titles,
-icons, installed/available versions, status, and contextual Install/Update actions.
-Up-to-date rows show their status without an enabled update action. A row tap
-opens a native navigation-stack Page with package details, required packages,
-size and release notes. Refresh and Update all are native action-bar actions;
-release notes and the installation log are in the overflow. The service address
-is hardcoded.
-
-The detail page has a Required packages section listing each dependency title
-and minimum version as plain wrapping text, with None for standalone packages.
-Legacy name-only requirements show their catalog version. Private configured
-addons are identified separately in the same section; they are not downloads.
+The screen is an Operate surface. A native ListView groups patches by state and
+shows each patch's name, installed version and latest version. A short note
+appears only when something needs attention. A row tap opens a native
+navigation-stack Page with the versions, summary, requirements and compatibility,
+and one main action: Install, Update, Repair or Check and repair. Refresh is in the
+application menu and the installation log is on the Activities tab.
 
 The main list uses StandardListItem density. Detail pages use 2du edges and
 native Headers. Use native disabled, focus, pressed and progress
@@ -70,11 +64,5 @@ separate deferred port in [the backlog](../../../docs/BCM_BACKLOG.md).
 
 ## Verification
 
-The native list was captured in both styles on a 720×720 handset, with saved
-Dark verified across relaunch in build 1.1.0.10. That evidence does not validate
-build 1.1.0.15. Its startup page, active frame and revised phone layouts require fresh
-native captures. The six exact-size splash PNGs have been visually inspected
-and provenance checked on the host; those asset checks and build proof do not
-establish visual handset acceptance. Q10, Z30 and Passport share flexible native
-layouts and ui.du spacing; physical captures on one handset do not establish
-acceptance on the other models.
+Check each release on a phone in both themes. Results on one model do not
+establish acceptance on the others.

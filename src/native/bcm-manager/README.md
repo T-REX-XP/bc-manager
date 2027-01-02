@@ -1,26 +1,8 @@
 # BC Manager — BlackCurrant Manager
 
-Native BlackBerry 10 Cascades package manager. The service endpoint
-is compiled into the app; package versions, dependencies and artifacts come from
-the publisher-signed backend catalog.
-
-Package details list required package titles and inclusive minimum versions.
-Signed `requires_versions` entries accompany `requires`; incompatible catalog
-versions are rejected before downloads or installation. Required packages and
-their transitive dependencies are selected in catalog order. Legacy name-only
-requirements show the catalog version, and private `required_addons` are marked
-as needing configuration on this phone. See `docs/BCM_MANAGER.md` for publication syntax.
-
-New package versions include their build: `MAJOR.MINOR.PATCH.BUILD`, including
-date versions such as `2026.10.31.2`. Existing three-part versions are retained
-only unchanged and compare as build 0. Package details and telemetry keep the
-full version. Native app outputs also include their BAR build number; use
-`scripts/build-bcm-manager.ps1 -BuildNumber N` to release another build without
-overwriting older BARs, bootstrap ZIPs or per-build receipts.
-
-Package details show the creator from each package's signed `author` metadata.
-Credits wrap as plain text in either theme. Legacy catalogs without attribution
-show Not specified; the publisher must provide an author for every new publication.
+Native BlackBerry 10 Cascades app that installs reviewed patches from the
+community registry. New builds use `scripts/build-bcm-manager.ps1 -BuildNumber N`
+and never overwrite older files.
 
 Swipe down from the top bezel and open Settings to choose Device default, Light,
 or Dark. The choice applies immediately and is saved across launches. With Device
@@ -46,25 +28,5 @@ pages constrain their width so long versions and notes wrap on small phones;
 the installation log fills the remaining page height. Tablet support, including
 PlayBook Tablet OS, is a [separate deferred port](../../../docs/BCM_BACKLOG.md).
 
-Current native visual evidence is for build 1.1.0.10 on a 720×720 handset.
-Build 1.1.0.15 still needs fresh startup, active-frame and phone-layout captures;
-host inspection of the six splash PNGs does not establish handset acceptance.
-
-See the [setup and maintenance runbook](../../../docs/BCM_OPERATIONS.md) for
-phone enrollment, package updates and recovery, and the
-[component reference](../../../docs/BCM_MANAGER.md) for build and acceptance.
-`applicationui.*` owns UI state and cancellable download progress. `fetch/` is
-the unprivileged Go HTTPS child process, using TLS 1.2 or newer with the packaged
-public CA and the fixed BCM origin. It avoids the handset Qt TLS 1.0 client path.
-`catalog.*` owns strict
-signature/archive validation. `worker.cpp` owns one-shot privileged installation
-through AutoRoot's existing installer and its root-only transaction records.
-The BAR embeds `self-bootstrap.zip`, a worker-only AutoRoot package. On first
-Refresh, the app installs this package through the handset's trusted AutoRoot
-installer if its root worker is missing or differs from the BAR. No separate
-bootstrap download is needed for normal handset setup.
-
-The publisher key is a public build input. Build with `scripts/build-bcm-manager.ps1`,
-prepare releases with `scripts/prepare-bcm-release.py`, and upload them using
-`scripts/publish-bcm.py`. The Docker backend is in `src/bcm-backend` and
-`docker-compose.bcm.yml`. Run `tests/native/bcm/run-host.sh` for host tests.
+See the [reference](../../../docs/BCM_MANAGER.md) for the structure, build and
+handset checks.

@@ -8,3 +8,6 @@ __pycache__/
 *.key
 !assets/isrgrootx1.pem
 !src/native/bcm-manager/fetch/*.pem
+# Patches and app builds are GitHub release assets.
+*.zip
+*.bar

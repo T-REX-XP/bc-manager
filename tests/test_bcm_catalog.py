@@ -4,16 +4,39 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 import zipfile
 
+ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = os.environ.get('BCM_CATALOG_FIXTURE')
 
 
 @unittest.skipUnless(FIXTURE, 'Set BCM_CATALOG_FIXTURE to the host-built native fixture')
 class BcmCatalogTests(unittest.TestCase):
+    def test_community_dependency_order_and_invalid_graphs(self):
+        registry = json.loads((Path(__file__).resolve().parents[1] / 'registry/registry.json').read_text(encoding='utf-8'))
+        addons = {addon['id']: addon for addon in registry['addons']}
+        addons['weather']['packageDependencies'] = ['maps', 'geolocation']
+        addons['maps']['packageDependencies'] = ['bbid']
+        addons['geolocation']['packageDependencies'] = ['bbid']
+        path = self.root / 'registry.json'
+        command = [FIXTURE, 'registry-order', str(path), 'weather']
+
+        def verify():
+            path.write_text(json.dumps(registry), encoding='utf-8')
+            return subprocess.run(command, capture_output=True, text=True, timeout=10)
+
+        result = verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'bbid,maps,geolocation,weather')
+        addons['bbid']['packageDependencies'] = ['weather']
+        self.assertIn('Cyclic registry dependency', verify().stderr)
+        addons['bbid']['packageDependencies'] = ['missing-package']
+        self.assertIn('Unknown registry dependency', verify().stderr)
+
     @classmethod
     def setUpClass(cls):
         cls.keys = tempfile.TemporaryDirectory(prefix='bcm-core-key-')
@@ -295,3 +318,8 @@ class BcmCatalogTests(unittest.TestCase):
                 result, prepared = self.prepare_update(**kwargs)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(prepared.exists())
+
+
+class KnownReleaseTests(unittest.TestCase):
+    def test_known_release_table_matches_reviewed_archives(self):
+        subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/generate-known-releases.py'), '--check'], check=True)

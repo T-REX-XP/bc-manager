@@ -18,8 +18,9 @@ and the Online modules rows in `src/main.rs`.
 2. For a manifest or reader change, compare the proposed entry against both
    `parseRegistry` in the handset's `src/native/bcm-manager/catalog.cpp` and
    `parse_registry` in the desktop core. Preserve the identity and version
-   semantics of existing entries. Publish a new artifact version when ZIP
-   bytes change. Use `source-only` until a distributable ZIP has been reviewed.
+   semantics of existing entries. Publish a new version when ZIP
+   bytes change, following "Publish a patch version" in the protocol. ZIPs are
+   GitHub release assets and are never committed. Use `source-only` until a distributable ZIP has been reviewed.
 3. Use the verification steps in the protocol for each affected client. Check
    the same module's artwork in both clients when changing rendering. The
    desktop app picks up published artwork on refresh. BC Manager displays the
